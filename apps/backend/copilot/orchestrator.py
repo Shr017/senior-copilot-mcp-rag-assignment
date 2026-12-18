@@ -53,6 +53,7 @@ ASSET_SEARCH_TOOL = "search_assets"
 _RUN_PREFIX = "run-"
 _CONVERSATION_PREFIX = "conv-"
 _MILLISECONDS = 1000.0
+_RECENT_RUNS = 5
 _SYSTEM_CLOCK = "the alarm management system"
 _LOCAL_CLOCK = "the copilot's own clock, because the alarm system's clock was unavailable"
 _REPLAY_EVENTS: dict[str, EventType] = {
@@ -299,6 +300,7 @@ class CopilotOrchestrator:
             turn_count=len(runs),
             memory=remembered[-1] if remembered else None,
             last_run=answered[-1] if answered else None,
+            recent_runs=answered[-_RECENT_RUNS:],
         )
 
     async def _reference_time(self, trace: TraceContext) -> tuple[datetime, str]:

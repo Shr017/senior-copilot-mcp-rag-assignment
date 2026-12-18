@@ -59,3 +59,8 @@ class ConversationContext(BaseModel):
     turn_count: int = 0
     memory: TurnMemory | None = None
     last_run: RunRecord | None = None
+    recent_runs: list[RunRecord] = Field(
+        default_factory=list,
+        description="The latest answered runs, oldest first. A draft made a few turns "
+        "ago can still be found here.",
+    )

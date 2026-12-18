@@ -398,7 +398,11 @@ def remembered(steps: list[StepRun] | None = None) -> ConversationContext:
         memory=memory,
     )
     return ConversationContext(
-        conversation_id="conv-1", turn_count=1, memory=memory, last_run=last_run
+        conversation_id="conv-1",
+        turn_count=1,
+        memory=memory,
+        last_run=last_run,
+        recent_runs=[last_run],
     )
 
 

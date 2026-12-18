@@ -69,7 +69,7 @@ class RuleBasedPlanner:
                 return Recall("trace")
             return Recall("evidence")
         if classification.intent is Intent.CONFIRM_WRITE:
-            return self._confirm_write(context, conversation.last_run)
+            return self._confirm_write(context, conversation.recent_runs)
         if classification.intent is Intent.UNKNOWN:
             interpreted = self._interpret_unknown(context.message, entities)
             if interpreted is None:
@@ -173,14 +173,14 @@ class RuleBasedPlanner:
         return scope
 
     def _confirm_write(
-        self, context: PlanningContext, last_run: RunRecord | None
+        self, context: PlanningContext, recent_runs: list[RunRecord]
     ) -> PlanningOutcome:
-        """Turn "create it" into a plan with the one write the last answer drafted.
+        """Turn "create it" into a plan with the one write most recently drafted.
 
         The plan repeats the drafted content literally. The executor will not
         run it; it raises an approval request that shows these exact arguments.
         """
-        arguments = _drafted_write(last_run)
+        arguments = _drafted_write(recent_runs)
         if arguments is None:
             return Clarification(_NOTHING_TO_CREATE, EXAMPLE_REQUESTS)
         server, tool_name, tool_arguments = arguments
@@ -194,11 +194,11 @@ class RuleBasedPlanner:
                         "write",
                         server,
                         tool_name,
-                        "Create what was drafted in the previous answer, after approval",
+                        "Create what was drafted earlier in this conversation, after approval",
                         tool_arguments,
                     )
                 ],
-                assumptions=["The draft from the previous answer is used unchanged."],
+                assumptions=["The most recent draft of this conversation is used unchanged."],
             )
         )
 
@@ -206,11 +206,10 @@ class RuleBasedPlanner:
         return self._validator.prepare(plan, tolerate_unavailable_tools=True)
 
 
-def _drafted_write(last_run: RunRecord | None) -> tuple[str, str, dict[str, Any]] | None:
-    """Find the most recent draft in the previous run and the write that files it."""
-    if last_run is None:
-        return None
-    for step in reversed(last_run.steps):
+def _drafted_write(recent_runs: list[RunRecord]) -> tuple[str, str, dict[str, Any]] | None:
+    """Find the most recent draft of the conversation and the write that files it."""
+    steps = [step for run in reversed(recent_runs) for step in reversed(run.steps)]
+    for step in steps:
         if step.status != "completed" or not isinstance(step.output, dict):
             continue
         output = step.output

@@ -12,6 +12,8 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
+from fastapi import FastAPI
+
 from alarm_simulator.app import create_app as create_simulator
 from alarm_simulator.settings import Settings as SimulatorSettings
 from copilot.api.app import create_app
@@ -21,7 +23,6 @@ from copilot.registry.registry import ClientFactory
 from copilot.retrieval.port import DocumentRetriever
 from copilot.retrieval.rag_setup import build_rag_retriever
 from copilot.settings import CopilotSettings
-from fastapi import FastAPI
 from rag.settings import EmbeddingProvider, RagSettings
 from support.mcp import config_for, in_process_factory
 from support.stack import (
