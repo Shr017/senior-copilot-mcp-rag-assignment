@@ -1,0 +1,22 @@
+{
+  "servers": [
+    {
+      "name": "alarm-management",
+      "url_env": "ALARM_MCP_URL",
+      "default_url": "http://127.0.0.1:9000/mcp",
+      "token_env": "ALARM_MCP_AUTH_TOKEN"
+    },
+    {
+      "name": "maintenance-workorders",
+      "url_env": "MAINTENANCE_MCP_URL",
+      "default_url": "http://127.0.0.1:9001/mcp",
+      "token_env": "MAINTENANCE_MCP_AUTH_TOKEN"
+    },
+    {
+      "name": "issue-tracker",
+      "url_env": "ISSUES_MCP_URL",
+      "default_url": "http://127.0.0.1:9002/mcp",
+      "token_env": "ISSUES_MCP_AUTH_TOKEN"
+    }
+  ]
+}
