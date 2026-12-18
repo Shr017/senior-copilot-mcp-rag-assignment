@@ -27,7 +27,7 @@ from typing import Any
 import anyio
 import httpx2
 from jsonschema import Draft202012Validator
-from jsonschema.exceptions import SchemaError
+from jsonschema.exceptions import SchemaError, best_match
 from mcp import Client, MCPError
 from mcp.client.streamable_http import streamable_http_client
 from mcp_types import CallToolResult, Tool
@@ -388,13 +388,17 @@ def validate_arguments(descriptor: ToolDescriptor, arguments: dict[str, Any]) ->
         )
     if not violations:
         return None
-    details = [
-        {
-            "field": ".".join(str(part) for part in violation.path) or "(root)",
-            "message": violation.message,
-        }
-        for violation in violations[:_MAX_VALIDATION_DETAILS]
-    ]
+    details = []
+    for violation in violations[:_MAX_VALIDATION_DETAILS]:
+        # For a failed anyOf the top-level message says only that nothing
+        # matched; the most relevant nested violation says what is wrong.
+        specific = best_match([violation]) or violation
+        details.append(
+            {
+                "field": ".".join(str(part) for part in specific.absolute_path) or "(root)",
+                "message": specific.message,
+            }
+        )
     return StepError(
         code=INVALID_ARGUMENT,
         message=f"Arguments for {descriptor.qualified_name} do not match its input schema.",

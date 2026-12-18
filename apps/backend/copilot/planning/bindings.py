@@ -66,6 +66,13 @@ def has_bindings(value: Any) -> bool:
     return bool(find_references(value))
 
 
+def is_single_binding(text: str) -> bool:
+    """Return True when ``text`` is exactly one binding and nothing else."""
+    stripped = text.strip()
+    matches = list(_BINDING.finditer(stripped))
+    return len(matches) == 1 and matches[0].span() == (0, len(stripped))
+
+
 def resolve(value: Any, scope: Mapping[str, Any]) -> Any:
     """Return ``value`` with every binding replaced by data from ``scope``.
 
@@ -89,10 +96,10 @@ def resolve(value: Any, scope: Mapping[str, Any]) -> Any:
 
 
 def _resolve_text(text: str, scope: Mapping[str, Any]) -> Any:
-    stripped = text.strip()
-    matches = list(_BINDING.finditer(stripped))
-    if len(matches) == 1 and matches[0].span() == (0, len(stripped)):
-        return _evaluate(matches[0], scope)
+    if is_single_binding(text):
+        match = _BINDING.search(text)
+        assert match is not None  # noqa: S101 - guaranteed by is_single_binding
+        return _evaluate(match, scope)
     return _BINDING.sub(lambda match: _as_text(_evaluate(match, scope)), text)
 
 
