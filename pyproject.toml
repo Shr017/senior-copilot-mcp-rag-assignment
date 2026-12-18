@@ -1,0 +1,126 @@
+[project]
+name = "ops-copilot"
+version = "1.0.0"
+description = "Multi-MCP Enterprise Operations Copilot: MCP servers, MCP client orchestration and document RAG."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "Shravan Jois" }]
+dependencies = [
+    "fastapi>=0.168,<1",
+    "uvicorn>=0.58,<1",
+    "pydantic>=2.14,<3",
+    "pydantic-settings>=2.16,<3",
+    "httpx>=0.29,<1",
+    "mcp>=2.3,<3",
+    "jmespath>=1.1,<2",
+    "jsonschema>=4.26,<5",
+    "qdrant-client>=1.20,<2",
+    "fastembed>=0.10,<1",
+    "openai>=3.73,<4",
+    "pypdf>=7.4,<8",
+    "pyyaml>=6,<7",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2,<10",
+    "pytest-cov>=7.1,<8",
+    "ruff>=0.17,<1",
+    "mypy>=2.5,<3",
+    "pip-audit>=2.10,<3",
+    "reportlab>=5.1,<6",
+    "types-pyyaml",
+    "types-jsonschema",
+    "types-jmespath",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = [
+    "apps/alarm-simulator/alarm_simulator",
+    "apps/backend/copilot",
+    "mcp-servers/alarm-management/alarm_mcp",
+    "mcp-servers/maintenance-workorders/maintenance_mcp",
+    "mcp-servers/issue-tracker/issues_mcp",
+    "connectors",
+    "libs/opskit",
+    "rag",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["apps/frontend", ".work"]
+
+[tool.ruff.lint]
+select = [
+    "E", "F", "W",  # pycodestyle and pyflakes
+    "I",            # import order
+    "N",            # naming
+    "B",            # likely bugs
+    "UP",           # modern syntax
+    "SIM",          # simplifications
+    "C4",           # comprehensions
+    "RET",          # return statements
+    "PT",           # pytest style
+    "PTH",          # pathlib over os.path
+    "DTZ",          # timezone-aware datetimes
+    "ARG",          # unused arguments
+    "S",            # security
+    "RUF",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "S105", "S106", "ARG001", "ARG002"]
+"tests/**" = ["S101", "S105", "S106", "ARG001", "ARG002"]
+"scripts/**" = ["S101"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+namespace_packages = true
+explicit_package_bases = true
+mypy_path = "apps/alarm-simulator,apps/backend,mcp-servers/alarm-management,mcp-servers/maintenance-workorders,mcp-servers/issue-tracker,libs,."
+files = [
+    "apps/alarm-simulator/alarm_simulator",
+    "apps/backend/copilot",
+    "mcp-servers/alarm-management/alarm_mcp",
+    "mcp-servers/maintenance-workorders/maintenance_mcp",
+    "mcp-servers/issue-tracker/issues_mcp",
+    "connectors",
+    "libs/opskit",
+    "rag",
+]
+exclude = ["rag/tests/", "rag/documents/"]
+
+[[tool.mypy.overrides]]
+module = ["fastembed.*", "pypdf.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "rag/tests"]
+pythonpath = ["tests"]
+addopts = "-ra --strict-markers --import-mode=importlib"
+markers = [
+    "e2e: full-stack scenarios that start every service",
+    "model: needs the ONNX embedding model (downloaded on first use)",
+]
+filterwarnings = ["ignore::DeprecationWarning:qdrant_client.*"]
+
+[tool.coverage.run]
+branch = true
+source = [
+    "alarm_simulator", "copilot", "alarm_mcp", "maintenance_mcp", "issues_mcp",
+    "connectors", "opskit", "rag",
+]
+omit = ["*/tests/*", "*/__main__.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "\\.\\.\\."]
