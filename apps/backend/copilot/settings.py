@@ -83,6 +83,13 @@ class CopilotSettings(BaseSettings):
         default="operations-copilot", description="Client name sent in trace metadata."
     )
 
+    # --- document retrieval -------------------------------------------------
+    rag_ingest_on_startup: bool = Field(
+        default=True,
+        description="Ingest the document corpus when the backend starts. Unchanged "
+        "documents are skipped. Further retrieval settings are read by the RAG package.",
+    )
+
     # --- plan limits --------------------------------------------------------
     plan_max_steps: int = Field(default=16, ge=1, le=64, description="Steps allowed in a plan.")
     plan_max_fan_out: int = Field(
