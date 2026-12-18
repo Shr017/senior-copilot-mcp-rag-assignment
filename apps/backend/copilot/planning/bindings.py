@@ -68,9 +68,7 @@ def has_bindings(value: Any) -> bool:
 
 def is_single_binding(text: str) -> bool:
     """Return True when ``text`` is exactly one binding and nothing else."""
-    stripped = text.strip()
-    matches = list(_BINDING.finditer(stripped))
-    return len(matches) == 1 and matches[0].span() == (0, len(stripped))
+    return _sole_binding(text) is not None
 
 
 def resolve(value: Any, scope: Mapping[str, Any]) -> Any:
@@ -95,11 +93,19 @@ def resolve(value: Any, scope: Mapping[str, Any]) -> Any:
     return value
 
 
+def _sole_binding(text: str) -> re.Match[str] | None:
+    """Return the match when ``text`` consists of exactly one binding."""
+    stripped = text.strip()
+    matches = list(_BINDING.finditer(stripped))
+    if len(matches) == 1 and matches[0].span() == (0, len(stripped)):
+        return matches[0]
+    return None
+
+
 def _resolve_text(text: str, scope: Mapping[str, Any]) -> Any:
-    if is_single_binding(text):
-        match = _BINDING.search(text)
-        assert match is not None  # noqa: S101 - guaranteed by is_single_binding
-        return _evaluate(match, scope)
+    sole = _sole_binding(text)
+    if sole is not None:
+        return _evaluate(sole, scope)
     return _BINDING.sub(lambda match: _as_text(_evaluate(match, scope)), text)
 
 

@@ -29,7 +29,9 @@ from copilot.planning.bindings import (
 )
 from copilot.registry.registry import ToolRegistry
 
-RETRIEVAL_FILTER_KEYS = frozenset({"doc_types", "asset_classes", "sites", "include_superseded"})
+RETRIEVAL_FILTER_KEYS = frozenset(
+    {"doc_types", "asset_classes", "sites", "include_superseded", "asset_tags"}
+)
 _APPROVAL_PROPERTY = "approval"
 _KEY_VALIDATORS = frozenset({"required", "additionalProperties"})
 
