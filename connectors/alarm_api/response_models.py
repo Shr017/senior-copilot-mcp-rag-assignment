@@ -104,8 +104,8 @@ class AlarmSetpoint(ResponseModel):
 
     alarm_name: str
     parameter: str
-    setpoint: float
-    unit: str
+    setpoint: float | None = Field(description="None for alarms raised by a discrete state.")
+    unit: str | None
     severity: Severity
     direction: str
 
@@ -207,7 +207,7 @@ class SummaryGroup(ResponseModel):
     """KPIs for one combination of grouping values."""
 
     key: dict[str, str]
-    kpis: dict[str, float | None]
+    kpis: dict[str, int | float | None]
 
 
 class AlarmSummary(ResponseModel):
@@ -216,7 +216,7 @@ class AlarmSummary(ResponseModel):
     time_range: TimeRangeEcho
     group_by: list[str]
     kpis: list[str]
-    totals: dict[str, float | None]
+    totals: dict[str, int | float | None]
     groups: list[SummaryGroup]
 
 
@@ -225,7 +225,7 @@ class TrendPoint(ResponseModel):
 
     bucket_start: datetime
     bucket_end: datetime
-    values: dict[str, float | None]
+    values: dict[str, int | float | None]
 
 
 class TrendAssessment(ResponseModel):

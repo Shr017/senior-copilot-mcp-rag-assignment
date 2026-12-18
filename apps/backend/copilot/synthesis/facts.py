@@ -122,7 +122,7 @@ def _alarm_summary(evidence: ToolEvidence, output: Any, facts: Facts) -> None:
     facts.findings.append(_say(evidence, sentence))
     extras: list[str] = []
     if totals.get("recurring_rate") is not None:
-        extras.append(f"{totals['recurring_rate'] * _PERCENT:.0f} percent of them were recurrences")
+        extras.append(f"{totals['recurring_rate']:.0f} percent of them were recurrences")
     if totals.get("avg_ack_delay") is not None:
         extras.append(f"the average acknowledgement delay was {_minutes(totals['avg_ack_delay'])}")
     if extras:

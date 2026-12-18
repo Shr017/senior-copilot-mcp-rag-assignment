@@ -57,7 +57,7 @@ SUMMARY_OUTPUT = {
     "time_range": {"start_time": "2026-04-02T00:00:00Z", "end_time": "2026-07-01T00:00:00Z"},
     "group_by": ["alarm_name"],
     "kpis": ["alarm_count", "recurring_rate", "avg_ack_delay"],
-    "totals": {"alarm_count": 44, "recurring_rate": 0.95, "avg_ack_delay": 252.0},
+    "totals": {"alarm_count": 44, "recurring_rate": 95.0, "avg_ack_delay": 252.0},
     "groups": [
         {"key": {"alarm_name": "Low Suction Pressure"}, "kpis": {"alarm_count": 22}},
         {"key": {"alarm_name": "High Bearing Temperature"}, "kpis": {"alarm_count": 11}},
