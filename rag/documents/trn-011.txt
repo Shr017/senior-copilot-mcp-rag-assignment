@@ -1,0 +1,145 @@
+TICKET RESOLUTION NOTES
+Rotating equipment and alarm system tickets, first half of 2026
+Compiled by Reliability Engineering, Tarnwick Operating Company
+
+
+1 About these notes
+
+These notes summarise how selected tickets were resolved between January and June 2026.
+They are written for engineers and shift supervisors who meet the same problem again.
+Each entry gives the symptom, what was found, what fixed it and what was learned. The
+notes are a record of past cases. The operating procedures and the maintenance guides
+remain the controlling documents.
+
+
+2 Ticket OPS-1187: BFP-101 Low Suction Pressure recurring
+
+Asset:      Boiler Feed Pump 101 (BFP-101), NorthPlant, Unit 1
+Opened:     2026-02-09
+Closed:     2026-02-20
+Severity:   high
+
+Symptom. The Low Suction Pressure alarm came in 11 times in 30 days, mostly at peak boiler
+load. On four occasions a High Vibration alarm followed within 10 minutes.
+
+Finding. Suction strainer differential pressure was 0.62 bar against the limit of 0.5 bar.
+The 60 day strainer cleaning had been deferred by 25 days because of an outage on Unit 2.
+Deaerator DA-110 level was normal at 68 percent.
+
+Resolution. Operations changed over to BFP-102. Maintenance cleaned the strainer and found
+black magnetic deposit, which is corrosion product from the condensate return. After
+return to service the suction pressure was 5.2 bar g at full load and vibration was
+3.1 mm/s.
+
+Lesson. The alarm was correct and was not a nuisance alarm. The strainer cleaning interval
+of 60 days is now a hard limit in the planning system. Recurrence at this rate meets the
+escalation threshold of 10 or more in 30 days in ESC-006.
+
+
+3 Ticket OPS-1203: BFP-101 High Bearing Temperature after vibration
+
+Asset:      Boiler Feed Pump 101 (BFP-101), NorthPlant, Unit 1
+Opened:     2026-02-11
+Closed:     2026-03-02
+Severity:   high
+
+Symptom. High Bearing Temperature at 87 C on the drive end bearing, 20 minutes after a
+High Vibration alarm. The operator topped up the oil and the alarm returned next day.
+
+Finding. Oil level and oil analysis were normal. The temperature rise followed every
+cavitation event recorded under ticket OPS-1187. The bearing was inspected and showed
+light wiping of the white metal.
+
+Resolution. The bearing was replaced during the strainer outage. No further bearing
+temperature alarm occurred once the suction strainer was clean.
+
+Lesson. A bearing temperature alarm that follows a vibration alarm is a consequence, not a
+lubrication fault. Adding oil does not help. Link such tickets to the suction side ticket.
+
+
+4 Ticket OPS-1240: RD-402 High Level Switch chattering
+
+Asset:      Reflux Drum 402 (RD-402), SouthPlant, Unit 4
+Opened:     2026-03-04
+Closed:     2026-03-27
+Severity:   medium
+
+Symptom. The High Level Switch alarm on the reflux drum was raised more than 60 times in a
+month. Most occurrences cleared in under 60 seconds. Operators had stopped responding.
+
+Finding. The float switch sits at the normal operating level of the drum. Surface waves
+from the reflux return make and break the contact. No off-delay was configured.
+
+Resolution. A 10 second off-delay was added under ENG-STD-010 as a first step. The switch
+is to be replaced by a level transmitter with a 5 percent deadband at the next outage.
+
+Lesson. Chattering alarms are fixed in the configuration or the instrument, not by asking
+operators to acknowledge faster.
+
+
+5 Ticket OPS-1266: PGC-301 Surge Detected with High Discharge Temperature
+
+Asset:      Process Gas Compressor 301 (PGC-301), SouthPlant, Unit 3
+Opened:     2026-03-18
+Closed:     2026-04-09
+Severity:   critical
+
+Symptom. Surge Detected was raised four times in one shift, each time followed within
+minutes by High Discharge Temperature.
+
+Finding. The anti-surge valve took 3.5 seconds to open on a stroke test. The positioner
+air supply filter was partly blocked.
+
+Resolution. The filter and the positioner were replaced. The valve now opens in
+1.2 seconds. The surge control margin was confirmed at 10 percent.
+
+Lesson. High Discharge Temperature after surge is a consequence of recycling hot gas. Test
+the anti-surge valve first, as TSG-COMP-008 section 2.3 advises.
+
+
+6 Ticket OPS-1301: CPM-502 High Winding Temperature
+
+Asset:      Crude Charge Pump Motor 502 (CPM-502), EastRefinery, Unit 5
+Opened:     2026-04-22
+Closed:     2026-05-06
+Severity:   high
+
+Symptom. High Winding Temperature alarm on phase B during the afternoon, with motor
+current at 96 percent of rating.
+
+Finding. The cooling air inlet screen was blocked with dust and the ambient temperature
+was 41 C. All three detectors of the phase agreed, so the reading was real.
+
+Resolution. The cooling path was cleaned and the 30 day cleaning task was brought forward.
+Winding temperature fell by 14 C at the same load.
+
+Lesson. Check the cooling path before suspecting the detector. See MNT-MOTOR-009 section 4.
+
+
+7 Ticket OPS-1322: TK-105 Level Transmitter Fault standing
+
+Asset:      Storage Tank 105 (TK-105), NorthPlant, Unit 1
+Opened:     2026-05-12
+Closed:     2026-06-03
+Severity:   low
+
+Symptom. The Level Transmitter Fault alarm had been active for several days and was handed
+over from shift to shift without action.
+
+Finding. The transmitter sensing line was blocked. Because the alarm was low severity, no
+work order had been raised.
+
+Resolution. The sensing line was cleared and the transmitter recalibrated. The alarm was
+reviewed as a stale alarm, active for more than 180 minutes without operator action, and
+the handover checklist now requires a work order for every stale alarm.
+
+Lesson. A stale alarm is either a repair or an alarm that should not exist. It is never
+left standing.
+
+
+8 Common themes
+
+Most recurring alarms in this period were correct alarms on equipment that needed
+maintenance. The first alarm in a chain pointed to the cause, and the later alarms were
+consequences. Deferred planned maintenance was behind three of the six tickets. Where the
+alarm itself was at fault, a deadband or a delay solved it.

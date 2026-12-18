@@ -1,0 +1,12 @@
+{
+  "doc_id": "TRN-011",
+  "title": "Ticket Resolution Notes: Rotating Equipment and Alarm System, 2026 H1",
+  "doc_type": "ticket_resolution_notes",
+  "asset_classes": ["pump", "compressor", "motor", "vessel", "tank"],
+  "applies_to": ["BFP-101", "RD-402", "PGC-301", "CPM-502", "TK-105"],
+  "site": "all",
+  "revision": "A",
+  "effective_date": "2026-06-22",
+  "status": "current",
+  "owner": "Reliability Engineering"
+}

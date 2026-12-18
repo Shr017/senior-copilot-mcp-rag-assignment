@@ -1,0 +1,12 @@
+{
+  "doc_id": "SAF-005",
+  "title": "Isolation and Lockout of Rotating Equipment",
+  "doc_type": "safety_instruction",
+  "asset_classes": ["pump", "compressor", "motor", "fan", "turbine"],
+  "applies_to": ["BFP-101", "BFP-102"],
+  "site": "all",
+  "revision": "B",
+  "effective_date": "2025-04-07",
+  "status": "current",
+  "owner": "Health, Safety and Environment Manager"
+}
