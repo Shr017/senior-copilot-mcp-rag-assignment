@@ -5,11 +5,12 @@ from typing import Any
 
 import pytest
 from mcp import Client, MCPError
+from pydantic import BaseModel, ConfigDict, Field
+
 from opskit.approval import ApprovalSigner, InMemoryNonceStore
 from opskit.errors import ErrorCode, ToolError
 from opskit.mcpkit import ApprovalGate, McpToolServer, ToolCall, ToolSpec
 from opskit.tracing import current_trace
-from pydantic import BaseModel, ConfigDict, Field
 
 SIGNING_KEY = "unit-test-signing-key-0123456789"
 SERVER_NAME = "test-server"

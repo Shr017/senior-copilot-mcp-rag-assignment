@@ -3,6 +3,7 @@
 from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
+
 from opskit.timeutil import parse_iso, to_iso, utc_now
 
 

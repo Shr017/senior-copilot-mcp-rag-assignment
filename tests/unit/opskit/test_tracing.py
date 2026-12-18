@@ -1,6 +1,7 @@
 """Tests for the trace context."""
 
 import pytest
+
 from opskit.tracing import (
     TraceContext,
     bind_trace,

@@ -4,6 +4,7 @@ import base64
 import json
 
 import pytest
+
 from opskit.approval import (
     ApprovalError,
     ApprovalSigner,

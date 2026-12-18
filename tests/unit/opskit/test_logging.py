@@ -4,6 +4,7 @@ import json
 import logging
 
 import pytest
+
 from opskit.logging import JsonLogFormatter, configure_logging, get_logger
 from opskit.redaction import MASK
 from opskit.tracing import TraceContext, bind_trace

@@ -7,10 +7,11 @@ import httpx2
 import pytest
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
+from pydantic import BaseModel
+
 from opskit.mcpkit import McpToolServer, ToolCall, ToolSpec
 from opskit.mcpkit.http import create_http_app
 from opskit.mcpkit.runner import parse_transport_override
-from pydantic import BaseModel
 from support.servers import serve_in_thread
 
 TOKEN = "transport-test-token"

@@ -55,6 +55,16 @@ packages = [
 line-length = 100
 target-version = "py312"
 extend-exclude = ["apps/frontend", ".work"]
+src = [
+    ".",
+    "libs",
+    "apps/alarm-simulator",
+    "apps/backend",
+    "mcp-servers/alarm-management",
+    "mcp-servers/maintenance-workorders",
+    "mcp-servers/issue-tracker",
+    "tests",
+]
 
 [tool.ruff.lint]
 select = [
