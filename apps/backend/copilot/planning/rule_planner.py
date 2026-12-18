@@ -71,9 +71,10 @@ class RuleBasedPlanner:
         if classification.intent is Intent.CONFIRM_WRITE:
             return self._confirm_write(context, conversation.last_run)
         if classification.intent is Intent.UNKNOWN:
-            if entities.asset_query is None:
+            interpreted = self._interpret_unknown(context.message, entities)
+            if interpreted is None:
                 return Clarification(_NOT_UNDERSTOOD, EXAMPLE_REQUESTS)
-            classification = Classification(Intent.INVESTIGATE, False, False)
+            classification = interpreted
 
         assumptions: list[str] = []
         scope = self._scope(classification.intent, entities, conversation, assumptions)
@@ -99,6 +100,19 @@ class RuleBasedPlanner:
         )
 
     # --- building blocks ----------------------------------------------------
+
+    def _interpret_unknown(self, message: str, entities: Entities) -> Classification | None:
+        """Make the best of a request no intent rule matched.
+
+        A request that names an asset is taken as an investigation of it. Any
+        other question is searched for in the documents; if they have nothing
+        to say, the answer will state that. Everything else needs clarifying.
+        """
+        if entities.asset_query is not None:
+            return Classification(Intent.INVESTIGATE, False, False)
+        if message.rstrip().endswith("?"):
+            return Classification(Intent.KNOWLEDGE, False, False)
+        return None
 
     def _steps(
         self, classification: Classification, entities: Entities, scope: Scope, message: str

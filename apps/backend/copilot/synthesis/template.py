@@ -10,6 +10,8 @@ fallback when the language model fails. And it makes the end-to-end tests
 deterministic.
 """
 
+import re
+
 from copilot.domain.answer import Answer, Confidence, Draft, Statement
 from copilot.domain.evidence import DocumentEvidence, EvidenceBundle
 from copilot.evidence.reconciler import SUPERSEDED
@@ -19,9 +21,13 @@ from copilot.synthesis.facts import Facts, describe
 
 ESCALATION_INTENT = "prioritize_and_escalate"
 _MAX_DOCUMENT_STATEMENTS = 4
+_MAX_PASSAGES_PER_DOCUMENT = 2
 _MAX_SUMMARY_PARTS = 3
 _MAX_INFLUENCE_TERMS = 3
 _USABLE_RETRIEVAL = ("high", "medium")
+_REFERENCE_SECTION = re.compile(
+    r"\b(references|related documents|revision history|records)\b", re.IGNORECASE
+)
 
 
 class TemplateSynthesizer:
@@ -32,17 +38,18 @@ class TemplateSynthesizer:
         evidence = request.evidence
         facts = describe(evidence.tools)
         documents = [doc for doc in evidence.documents if doc.status != SUPERSEDED]
-        terms = [*facts.focus_terms, request.message]
+        terms = [*facts.focus_terms, *facts.asset_terms, request.message]
 
         document_actions: list[Statement] = []
         influence: list[Statement] = []
-        for document in documents[:_MAX_DOCUMENT_STATEMENTS]:
+        for document in _spread_over_documents(documents):
             document_actions.append(_quote(document, terms))
             influence.append(_explain_relevance(document, facts))
 
-        confidence, reason = _confidence(evidence, bool(documents))
+        expects_tools = any(step.kind == "tool" for step in request.plan.steps)
+        confidence, reason = _confidence(evidence, bool(documents), expects_tools)
         answer = Answer(
-            summary=_summarise(facts, documents, evidence),
+            summary=_summarise(facts, documents, document_actions, evidence),
             findings=facts.findings,
             contributing_factors=facts.factors,
             recommended_actions=[*document_actions, *facts.actions],
@@ -62,6 +69,24 @@ class TemplateSynthesizer:
         return enforce_citations(answer, evidence)
 
 
+def _spread_over_documents(documents: list[DocumentEvidence]) -> list[DocumentEvidence]:
+    """Choose the passages to quote, without letting one document crowd out the rest."""
+    chosen: list[DocumentEvidence] = []
+    per_document: dict[str, int] = {}
+    for document in documents:
+        heading = document.section_path[-1] if document.section_path else ""
+        if _REFERENCE_SECTION.search(heading):
+            # A list of references or a revision table is evidence that the
+            # document exists, not guidance worth quoting.
+            continue
+        if per_document.get(document.doc_id, 0) < _MAX_PASSAGES_PER_DOCUMENT:
+            chosen.append(document)
+            per_document[document.doc_id] = per_document.get(document.doc_id, 0) + 1
+        if len(chosen) == _MAX_DOCUMENT_STATEMENTS:
+            break
+    return chosen
+
+
 def _quote(document: DocumentEvidence, terms: list[str]) -> Statement:
     """State what a document prescribes, in its own words."""
     excerpt = select_excerpt(document.text, terms)
@@ -79,7 +104,13 @@ def _explain_relevance(document: DocumentEvidence, facts: Facts) -> Statement:
     or an asset reported by a tool that also occurs in the passage.
     """
     searchable = " ".join([document.title, *document.section_path, document.text])
-    shared = matched_terms(searchable, list(facts.focus_terms))[:_MAX_INFLUENCE_TERMS]
+    sources_by_term = {**facts.asset_terms, **facts.focus_terms}
+    # Alarm names say more about why a passage matters than the asset's name
+    # does, so they are listed first.
+    shared = [
+        *matched_terms(searchable, list(facts.focus_terms)),
+        *matched_terms(searchable, list(facts.asset_terms)),
+    ][:_MAX_INFLUENCE_TERMS]
     if not shared:
         return Statement(
             text=f"{document.citation} was retrieved as general guidance for this request.",
@@ -87,7 +118,7 @@ def _explain_relevance(document: DocumentEvidence, facts: Facts) -> Statement:
         )
     sources: list[str] = []
     for term in shared:
-        source = facts.focus_terms[term]
+        source = sources_by_term[term]
         if source not in sources:
             sources.append(source)
     return Statement(
@@ -101,10 +132,20 @@ def _explain_relevance(document: DocumentEvidence, facts: Facts) -> Statement:
 
 
 def _summarise(
-    facts: Facts, documents: list[DocumentEvidence], evidence: EvidenceBundle
+    facts: Facts,
+    documents: list[DocumentEvidence],
+    quotes: list[Statement],
+    evidence: EvidenceBundle,
 ) -> Statement:
-    """Open the answer with the most important statements, cited."""
-    parts = [*facts.findings[:2], *facts.factors[:1]][:_MAX_SUMMARY_PARTS]
+    """Open the answer with the most important statements, cited.
+
+    A request answered from documents alone has no tool finding to lead with,
+    so its summary is the best matching passage.
+    """
+    leading = facts.headlines or facts.findings
+    parts = [*leading[:2], *facts.factors[:1]][:_MAX_SUMMARY_PARTS]
+    if not parts and quotes:
+        return quotes[0].model_copy()
     if not parts and not documents:
         return Statement(
             text="No evidence could be gathered for this request. See the gaps below.",
@@ -122,12 +163,19 @@ def _summarise(
     return Statement(text=text, citations=list(dict.fromkeys(citations)))
 
 
-def _confidence(evidence: EvidenceBundle, has_documents: bool) -> tuple[Confidence, str]:
-    """Rate the answer by how much of the intended evidence is present."""
+def _confidence(
+    evidence: EvidenceBundle, has_documents: bool, expects_tools: bool
+) -> tuple[Confidence, str]:
+    """Rate the answer by how much of the intended evidence is present.
+
+    Missing tool results count against the answer only when the plan
+    contained tool steps; a question about a procedure needs none.
+    """
     if not evidence.tools and not has_documents:
         return "low", "Neither tool results nor documents were obtained."
     reasons: list[str] = []
-    if not evidence.tools:
+    tools_missing = expects_tools and not evidence.tools
+    if tools_missing:
         reasons.append("no tool result was obtained")
     if evidence.retrieval_confidence is not None and (
         not has_documents or evidence.retrieval_confidence not in _USABLE_RETRIEVAL
@@ -135,11 +183,11 @@ def _confidence(evidence: EvidenceBundle, has_documents: bool) -> tuple[Confiden
         reasons.append(f"document retrieval confidence is {evidence.retrieval_confidence}")
     if evidence.gaps:
         reasons.append(f"{len(evidence.gaps)} source(s) or step(s) did not contribute")
-    if evidence.conflicts:
-        reasons.append("the documents contain a superseded revision")
     if not reasons:
+        if not expects_tools:
+            return "high", "Current documents answer the question directly."
         return "high", "Tool results and current documents are both present and agree."
-    level: Confidence = "low" if not evidence.tools else "medium"
+    level: Confidence = "low" if tools_missing else "medium"
     return level, "; ".join(reasons).capitalize() + "."
 
 

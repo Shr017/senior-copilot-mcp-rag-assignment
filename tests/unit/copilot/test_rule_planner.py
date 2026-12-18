@@ -291,7 +291,10 @@ async def test_prioritize_request_fans_out_scoring_and_selects_the_maximum(
     assert steps["scores"].max_items == 8
     assert "max_by(items[?ok], &output.priority_score)" in steps["top"].arguments["alarm_id"]
     assert steps["maintenance"].arguments == {"asset_tag": "{{top: tag}}"}
-    assert steps["documents"].fallback_query == "alarm escalation procedure operator response"
+    assert (
+        steps["documents"].query == "{{top: severity}} alarm escalation procedure escalation levels"
+    )
+    assert steps["documents"].fallback_query == "alarm escalation procedure escalation levels"
 
 
 @pytest.mark.anyio
@@ -348,6 +351,17 @@ async def test_request_that_is_not_understood_lists_what_is_possible(
 
     assert isinstance(outcome, Clarification)
     assert "investigate alarms" in outcome.question
+
+
+@pytest.mark.anyio
+async def test_unmatched_question_is_searched_for_in_the_documents(
+    planner: RuleBasedPlanner,
+) -> None:
+    plan = await planner.plan(context("May the feed pump keep running with low suction?"))
+
+    assert isinstance(plan, Plan)
+    assert plan.intent == "knowledge_lookup"
+    assert [step.kind for step in plan.steps] == ["retrieval"]
 
 
 @pytest.mark.anyio

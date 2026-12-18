@@ -180,7 +180,11 @@ def full_bundle() -> EvidenceBundle:
 
 
 def request_for(bundle: EvidenceBundle, intent: str = "investigate_alarms") -> SynthesisRequest:
-    plan = Plan(intent=intent, goal="Investigate recurring alarms")
+    plan = Plan(
+        intent=intent,
+        goal="Investigate recurring alarms",
+        steps=[PlanStep(id="s1", kind="tool", purpose="Call", server="plant", tool="find")],
+    )
     return SynthesisRequest(
         message="Investigate recurring high-severity alarms for Boiler Feed Pump 101",
         plan=plan,
@@ -309,8 +313,31 @@ def test_superseded_and_current_revisions_are_reported_with_their_differences() 
     description = conflicts[0].description
     assert "revision B (superseded) and revision C (current)" in description
     assert "Revision C is authoritative" in description
-    assert "revision B states 0.8 bar, 30 minutes" in description
+    assert (
+        "In section '4.2 low suction pressure' revision B states 0.8 bar, 30 minutes" in description
+    )
     assert "revision C states 0.5 bar, 10 minutes, 60 percent" in description
+
+
+def test_revisions_are_compared_only_within_the_same_section() -> None:
+    documents = [
+        document(1, "SOP-BFP-001", REV_C_TEXT),
+        document(
+            2,
+            "SOP-BFP-001",
+            "Suction pressure alarm 3.0 bar, trip 2.0 bar.",
+            revision="B",
+            status="superseded",
+            section_path=["3 Operating limits"],
+        ),
+    ]
+
+    description = find_revision_conflicts(documents)[0].description
+
+    assert description == (
+        "SOP-BFP-001 was retrieved in revision B (superseded) and revision C (current). "
+        "Revision C is authoritative."
+    )
 
 
 def test_revisions_without_differing_values_are_still_reported() -> None:
@@ -319,8 +346,7 @@ def test_revisions_without_differing_values_are_still_reported() -> None:
         document(2, "APH-001", "Stale alarms are reviewed.", revision="3", status="superseded"),
     ]
 
-    assert "authoritative." in find_revision_conflicts(documents)[0].description
-    assert "They differ" not in find_revision_conflicts(documents)[0].description
+    assert find_revision_conflicts(documents)[0].description.endswith("authoritative.")
 
 
 def test_a_single_revision_is_no_conflict() -> None:
@@ -328,6 +354,22 @@ def test_a_single_revision_is_no_conflict() -> None:
 
 
 # --- excerpts and compaction ------------------------------------------------
+
+
+def test_hard_wrapped_lines_are_joined_and_table_rows_become_sentences() -> None:
+    text = (
+        "If the differential pressure exceeds 0.5 bar,\n"
+        "change over to BFP-102.\n"
+        "\n"
+        "| Level | Role | Trigger |\n"
+        "|---|---|---|\n"
+        "| 2 | Reliability engineer | 10 recurrences in 30 days |\n"
+    )
+
+    assert split_sentences(text) == [
+        "If the differential pressure exceeds 0.5 bar, change over to BFP-102.",
+        "2, Reliability engineer, 10 recurrences in 30 days",
+    ]
 
 
 def test_sentences_drop_headings_list_markers_and_fragments() -> None:
@@ -454,8 +496,8 @@ async def test_superseded_documents_inform_conflicts_but_not_actions() -> None:
 
     assert all("rev B" not in action.text for action in answer.recommended_actions)
     assert answer.conflicts[0].citations == ["D1", "D2"]
-    assert answer.confidence == "medium"
-    assert "superseded revision" in answer.confidence_reason
+    assert "Revision C is authoritative" in answer.conflicts[0].text
+    assert answer.confidence == "high"
 
 
 @pytest.mark.anyio
@@ -484,6 +526,34 @@ async def test_template_answer_with_no_evidence_says_so() -> None:
     assert answer.summary.text.startswith("No evidence could be gathered")
     assert answer.summary.supported is False
     assert answer.confidence == "low"
+
+
+@pytest.mark.anyio
+async def test_question_answered_from_documents_alone_leads_with_the_passage() -> None:
+    bundle = EvidenceBundle(
+        documents=[
+            document(1, "SOP-BFP-001", REV_C_TEXT),
+            document(
+                2, "SOP-BFP-001", "MNT-PUMP-004, Maintenance Guide.", section_path=["2 References"]
+            ),
+        ],
+        retrieval_confidence="high",
+    )
+    plan = Plan(
+        intent="knowledge_lookup",
+        goal="What is the strainer limit?",
+        steps=[PlanStep(id="documents", kind="retrieval", purpose="Search", query="strainer")],
+    )
+
+    answer = await TemplateSynthesizer().synthesize(
+        SynthesisRequest(message="What is the strainer limit?", plan=plan, evidence=bundle)
+    )
+
+    assert answer.summary.text.startswith("SOP-BFP-001 rev C, 4.2 Low suction pressure:")
+    assert answer.summary.citations == ["D1"]
+    assert [action.citations for action in answer.recommended_actions] == [["D1"]]
+    assert answer.confidence == "high"
+    assert answer.confidence_reason == "Current documents answer the question directly."
 
 
 @pytest.mark.anyio

@@ -19,8 +19,10 @@ from rag.models import Chunk, DocumentStatus, RetrievalContext
 DEFAULT_ASSET_TAG_BOOST: Final = 0.10
 DEFAULT_ASSET_CLASS_BOOST: Final = 0.05
 # A superseded revision usually matches as well as its successor. The penalty
-# is large enough to place it below the current revision in that case.
-DEFAULT_SUPERSEDED_PENALTY: Final = 0.25
+# places it below the current revision in that case, yet is small enough that
+# a superseded passage which matches well is still returned. The caller can
+# then tell the user that an older revision says something different.
+DEFAULT_SUPERSEDED_PENALTY: Final = 0.05
 DEFAULT_MAX_PER_SECTION: Final = 2
 
 
@@ -45,7 +47,7 @@ class MetadataReranker:
     """Reorder candidates by document metadata and cap chunks per section.
 
     The boosts and the penalty are fractions of the fused score: a tag boost
-    of 0.10 multiplies the score by 1.10, a penalty of 0.25 by 0.75.
+    of 0.10 multiplies the score by 1.10, a penalty of 0.05 by 0.95.
     """
 
     def __init__(

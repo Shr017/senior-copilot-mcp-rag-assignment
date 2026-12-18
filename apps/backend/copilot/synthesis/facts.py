@@ -32,7 +32,9 @@ class Facts:
     factors: list[Statement] = field(default_factory=list)
     actions: list[Statement] = field(default_factory=list)
     drafts: list[Draft] = field(default_factory=list)
+    headlines: list[Statement] = field(default_factory=list)
     focus_terms: dict[str, str] = field(default_factory=dict)
+    asset_terms: dict[str, str] = field(default_factory=dict)
 
     def add_focus(self, evidence: ToolEvidence, *terms: str) -> None:
         """Remember terms found in ``evidence``.
@@ -44,6 +46,18 @@ class Facts:
         for term in terms:
             if term and term not in self.focus_terms:
                 self.focus_terms[term] = evidence.id
+
+    def add_asset(self, evidence: ToolEvidence, *terms: str) -> None:
+        """Remember the names by which the asset under study is known."""
+        for term in terms:
+            if term and term not in self.asset_terms:
+                self.asset_terms[term] = evidence.id
+
+    def headline(self, statement: Statement) -> Statement:
+        """Record a finding that belongs in the summary, and return it."""
+        self.findings.append(statement)
+        self.headlines.append(statement)
+        return statement
 
 
 type Describer = Callable[[ToolEvidence, Any, Facts], None]
@@ -81,11 +95,11 @@ def _moment(timestamp: Any) -> str:
 def _search_assets(evidence: ToolEvidence, output: Any, facts: Facts) -> None:
     results = output.get("results") or []
     if not results:
-        facts.findings.append(_say(evidence, f"No asset matched '{output.get('query', '')}'."))
+        facts.headline(_say(evidence, f"No asset matched '{output.get('query', '')}'."))
         return
     asset = results[0]
-    facts.add_focus(evidence, asset["asset_name"], asset["tag"], asset["asset_type"])
-    facts.findings.append(
+    facts.add_asset(evidence, asset["asset_name"], asset["tag"], asset["asset_type"])
+    facts.headline(
         _say(
             evidence,
             f"{asset['asset_name']} ({asset['tag']}, {asset['asset_id']}) is a criticality "
@@ -119,7 +133,7 @@ def _alarm_summary(evidence: ToolEvidence, output: Any, facts: Facts) -> None:
         sentence += f" Most frequent: {ranked}."
         for group in groups:
             facts.add_focus(evidence, *group["key"].values())
-    facts.findings.append(_say(evidence, sentence))
+    facts.headline(_say(evidence, sentence))
     extras: list[str] = []
     if totals.get("recurring_rate") is not None:
         extras.append(f"{totals['recurring_rate']:.0f} percent of them were recurrences")
@@ -158,14 +172,14 @@ def _flood(evidence: ToolEvidence, output: Any, facts: Facts) -> None:
     windows = output.get("flood_windows") or []
     scope = output.get("unit") or output.get("site") or "the selected scope"
     if not windows:
-        facts.findings.append(_say(evidence, f"No alarm flood was found in {scope}."))
+        facts.headline(_say(evidence, f"No alarm flood was found in {scope}."))
         return
     worst = max(windows, key=lambda window: window["alarm_count"])
     leaders = ", ".join(
         f"{item['alarm_name']} on {item['asset_name']} ({item['count']})"
         for item in worst.get("top_alarms", [])[:_TOP_PAIRS]
     )
-    facts.findings.append(
+    facts.headline(
         _say(
             evidence,
             f"{len(windows)} alarm flood window(s) were found in {scope}, covering "
@@ -177,9 +191,10 @@ def _flood(evidence: ToolEvidence, output: Any, facts: Facts) -> None:
 
 
 def _rationalization(evidence: ToolEvidence, output: Any, facts: Facts) -> None:
-    for candidate in (output.get("candidates") or [])[:_TOP_CANDIDATES]:
+    for index, candidate in enumerate((output.get("candidates") or [])[:_TOP_CANDIDATES]):
         facts.add_focus(evidence, candidate["alarm_name"])
-        facts.findings.append(
+        record = facts.headline if index == 0 else facts.findings.append
+        record(
             _say(
                 evidence,
                 f"{candidate['alarm_name']} on {candidate['asset_name']} is a rationalization "
@@ -197,7 +212,7 @@ def _priority(evidence: ToolEvidence, output: Any, facts: Facts) -> None:
     top = max(scores, key=lambda score: score["priority_score"])
     facts.add_focus(evidence, top["alarm_name"])
     compared = f" of {len(scores)} scored" if len(scores) > 1 else ""
-    facts.findings.append(
+    facts.headline(
         _say(
             evidence,
             f"Highest priority{compared}: {top['alarm_name']} on {top['asset_name']} "
@@ -280,7 +295,7 @@ def _calculation(evidence: ToolEvidence, output: Any, facts: Facts) -> None:
     if result.get("target") is not None:
         verdict = "meets" if result.get("meets_target") else "does not meet"
         sentence += f", which {verdict} the target of {result['target']}"
-    facts.findings.append(_say(evidence, f"{sentence}. {result.get('interpretation', '')}".strip()))
+    facts.headline(_say(evidence, f"{sentence}. {result.get('interpretation', '')}".strip()))
     breakdown = result.get("breakdown") or []
     if breakdown:
         parts = ", ".join(f"{item['key']}: {item['value']}" for item in breakdown[:_TOP_GROUPS])

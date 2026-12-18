@@ -113,8 +113,10 @@ class EvidenceReconciler:
 def find_revision_conflicts(documents: list[DocumentEvidence]) -> list[Conflict]:
     """Report documents retrieved in both a current and a superseded revision.
 
-    The description names the measurements that appear in one revision and
-    not in the other, which is where a reader is most likely to be misled.
+    Where the same section was retrieved from both revisions, the description
+    names the measurements that appear in one and not in the other, which is
+    where a reader is most likely to be misled. Passages from different
+    sections are not compared, because their values describe different things.
     """
     by_document: dict[str, list[DocumentEvidence]] = defaultdict(list)
     for document in documents:
@@ -128,18 +130,19 @@ def find_revision_conflicts(documents: list[DocumentEvidence]) -> list[Conflict]
             continue
         current_revision = current[0].revision
         old_revision = superseded[0].revision
-        current_values = _measurements(current)
-        old_values = _measurements(superseded)
-        only_old = sorted(old_values - current_values)
-        only_current = sorted(current_values - old_values)
         description = (
             f"{doc_id} was retrieved in revision {old_revision} (superseded) and revision "
             f"{current_revision} (current). Revision {current_revision} is authoritative."
         )
-        if only_old or only_current:
+        for section in sorted({_section(item) for item in superseded}):
+            old_values = _measurements([i for i in superseded if _section(i) == section])
+            new_values = _measurements([i for i in current if _section(i) == section])
+            if not new_values or old_values == new_values:
+                continue
             description += (
-                f" They differ: revision {old_revision} states {_join(only_old)}; "
-                f"revision {current_revision} states {_join(only_current)}."
+                f" In section '{section}' revision {old_revision} states "
+                f"{_join(sorted(old_values - new_values))}; revision {current_revision} "
+                f"states {_join(sorted(new_values - old_values))}."
             )
         conflicts.append(
             Conflict(
@@ -148,6 +151,11 @@ def find_revision_conflicts(documents: list[DocumentEvidence]) -> list[Conflict]
             )
         )
     return conflicts
+
+
+def _section(document: DocumentEvidence) -> str:
+    """Return the heading a passage sits under, in a form comparable across revisions."""
+    return document.section_path[-1].strip().lower() if document.section_path else ""
 
 
 def _measurements(passages: list[DocumentEvidence]) -> set[str]:

@@ -66,7 +66,8 @@ _RULES: tuple[tuple[Intent, re.Pattern[str]], ...] = (
         Intent.KNOWLEDGE,
         re.compile(
             r"^\s*(what|how|when|who|explain|describe|summari[sz]e)\b.{0,80}"
-            r"\b(procedure|guideline|philosophy|standard|policy|instruction|manual|document)",
+            r"\b(procedure|guideline|philosophy|standard|policy|instruction|manual|document"
+            r"|bulletin|guide|article|limit)",
             re.IGNORECASE,
         ),
     ),

@@ -162,7 +162,7 @@ def investigate(entities: Entities, scope: Scope) -> list[PlanStep]:
                 "include_historical_pattern": True,
             },
         ),
-        maintenance_history(ASSET_TAG, period["start_time"]),
+        maintenance_history(ASSET_TAG),
         PlanStep(
             id="documents",
             kind="retrieval",
@@ -180,16 +180,16 @@ def investigate(entities: Entities, scope: Scope) -> list[PlanStep]:
 
 def issue_draft(entities: Entities) -> PlanStep:
     """Draft a GitHub issue from the results of an investigation."""
-    label = " and ".join(entities.severities) if entities.severities else "recurring"
+    label = f"{' and '.join(entities.severities)} " if entities.severities else ""
     return tool(
         "issue",
         ISSUES,
         "draft_issue",
         "Draft a GitHub issue from the findings",
         {
-            "title": f"Recurring {label} alarms on {ASSET_NAME}",
+            "title": f"Recurring {label}alarms on {ASSET_NAME}",
             "summary": (
-                f"{ASSET_NAME} ({ASSET_TAG}) raised {{{{summary: totals.alarm_count}}}} {label} "
+                f"{ASSET_NAME} ({ASSET_TAG}) raised {{{{summary: totals.alarm_count}}}} {label}"
                 f"alarms between {to_iso(entities.window.start)} and "
                 f"{to_iso(entities.window.end)}. The most frequent are listed below."
             ),
@@ -227,7 +227,12 @@ def work_order_draft(alarm_binding: str, tag_binding: str, name_binding: str) ->
 
 
 def maintenance_history(tag_binding: str, since: str | None = None) -> PlanStep:
-    """Read the maintenance history of the asset with the given tag."""
+    """Read the maintenance history of the asset with the given tag.
+
+    The history is not limited to the period of the request by default:
+    maintenance done, or left undone, before the alarms began is often what
+    explains them.
+    """
     return tool(
         "maintenance",
         MAINTENANCE,
@@ -343,8 +348,8 @@ def prioritize(scope: Scope, max_candidates: int) -> list[PlanStep]:
             id="documents",
             kind="retrieval",
             purpose="Retrieve the escalation procedure and the response guidance for the alarm",
-            query="{{top: alarm_name}} {{top: asset_name}} escalation procedure operator response",
-            fallback_query="alarm escalation procedure operator response",
+            query="{{top: severity}} alarm escalation procedure escalation levels",
+            fallback_query="alarm escalation procedure escalation levels",
             filters={"asset_tags": "{{top: tag}}"},
             top_k=_RETRIEVAL_TOP_K,
         ),
