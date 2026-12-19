@@ -299,7 +299,7 @@ def test_reconciler_reports_missing_or_weak_document_support(
     assert EvidenceReconciler().reconcile(plan, execution).gaps == [expected]
 
 
-def test_superseded_and_current_revisions_are_reported_with_their_differences() -> None:
+def test_superseded_and_current_revisions_are_reported_as_a_conflict() -> None:
     documents = [
         document(1, "SOP-BFP-001", REV_C_TEXT),
         document(2, "SOP-BFP-001", REV_B_TEXT, revision="B", status="superseded"),
@@ -310,43 +310,11 @@ def test_superseded_and_current_revisions_are_reported_with_their_differences() 
 
     assert len(conflicts) == 1
     assert conflicts[0].evidence_ids == ["D1", "D2"]
-    description = conflicts[0].description
-    assert "revision B (superseded) and revision C (current)" in description
-    assert "Revision C is authoritative" in description
-    assert (
-        "In section '4.2 low suction pressure' revision B states 0.8 bar, 30 minutes" in description
-    )
-    assert "revision C states 0.5 bar, 10 minutes, 60 percent" in description
-
-
-def test_revisions_are_compared_only_within_the_same_section() -> None:
-    documents = [
-        document(1, "SOP-BFP-001", REV_C_TEXT),
-        document(
-            2,
-            "SOP-BFP-001",
-            "Suction pressure alarm 3.0 bar, trip 2.0 bar.",
-            revision="B",
-            status="superseded",
-            section_path=["3 Operating limits"],
-        ),
-    ]
-
-    description = find_revision_conflicts(documents)[0].description
-
-    assert description == (
+    assert conflicts[0].description == (
         "SOP-BFP-001 was retrieved in revision B (superseded) and revision C (current). "
-        "Revision C is authoritative."
+        "Revision C is authoritative; statements from revision B are not used for "
+        "recommendations."
     )
-
-
-def test_revisions_without_differing_values_are_still_reported() -> None:
-    documents = [
-        document(1, "APH-001", "Stale alarms are reviewed weekly."),
-        document(2, "APH-001", "Stale alarms are reviewed.", revision="3", status="superseded"),
-    ]
-
-    assert find_revision_conflicts(documents)[0].description.endswith("authoritative.")
 
 
 def test_a_single_revision_is_no_conflict() -> None:

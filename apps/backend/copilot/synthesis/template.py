@@ -25,6 +25,16 @@ _MAX_PASSAGES_PER_DOCUMENT = 2
 _MAX_SUMMARY_PARTS = 3
 _MAX_INFLUENCE_TERMS = 3
 _USABLE_RETRIEVAL = ("high", "medium")
+_NORMATIVE_TYPES = frozenset(
+    {
+        "operating_procedure",
+        "escalation_procedure",
+        "safety_instruction",
+        "operator_guideline",
+        "alarm_philosophy",
+        "engineering_standard",
+    }
+)
 _REFERENCE_SECTION = re.compile(
     r"\b(references|related documents|revision history|records)\b", re.IGNORECASE
 )
@@ -70,15 +80,24 @@ class TemplateSynthesizer:
 
 
 def _spread_over_documents(documents: list[DocumentEvidence]) -> list[DocumentEvidence]:
-    """Choose the passages to quote, without letting one document crowd out the rest."""
+    """Choose the passages to quote as guidance.
+
+    Documents that prescribe what to do, such as procedures and standards, are
+    quoted before documents that describe or explain, such as troubleshooting
+    guides and ticket notes; within each group the retrieval order is kept.
+    No single document may crowd out the rest.
+    """
+    eligible = [
+        document
+        for document in documents
+        # A list of references or a revision table is evidence that the
+        # document exists, not guidance worth quoting.
+        if not _REFERENCE_SECTION.search(document.section_path[-1] if document.section_path else "")
+    ]
+    by_authority = sorted(eligible, key=lambda document: document.doc_type not in _NORMATIVE_TYPES)
     chosen: list[DocumentEvidence] = []
     per_document: dict[str, int] = {}
-    for document in documents:
-        heading = document.section_path[-1] if document.section_path else ""
-        if _REFERENCE_SECTION.search(heading):
-            # A list of references or a revision table is evidence that the
-            # document exists, not guidance worth quoting.
-            continue
+    for document in by_authority:
         if per_document.get(document.doc_id, 0) < _MAX_PASSAGES_PER_DOCUMENT:
             chosen.append(document)
             per_document[document.doc_id] = per_document.get(document.doc_id, 0) + 1

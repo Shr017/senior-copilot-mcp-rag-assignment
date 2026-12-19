@@ -313,6 +313,34 @@ def test_instructions_hidden_in_a_document_are_quarantined(client: TestClient) -
     assert not any(step["kind"] == "tool" for step in run.steps.values())
 
 
+def test_conflicting_document_revisions_are_reported_and_the_current_one_prevails(
+    client: TestClient,
+) -> None:
+    run = chat(
+        client,
+        "May the boiler feed pump continue to run for up to 30 minutes with low suction pressure?",
+    )
+
+    revisions = {
+        (doc["revision"], doc["status"])
+        for doc in run.evidence["documents"]
+        if doc["doc_id"] == "SOP-BFP-001"
+    }
+    assert revisions == {("C", "current"), ("B", "superseded")}
+    conflict = run.answer["conflicts"][0]
+    assert "revision B (superseded) and revision C (current)" in conflict["text"]
+    assert "Revision C is authoritative" in conflict["text"]
+    superseded_ids = {
+        doc["id"] for doc in run.evidence["documents"] if doc["status"] == "superseded"
+    }
+    assert superseded_ids <= set(conflict["citations"])
+    assert run.answer["summary"]["text"].startswith("SOP-BFP-001 rev C")
+    quoted = {
+        citation for item in run.answer["recommended_actions"] for citation in item["citations"]
+    }
+    assert not quoted & superseded_ids
+
+
 def test_a_question_the_corpus_cannot_answer_says_so(client: TestClient) -> None:
     run = chat(client, "What is on the cafeteria lunch menu?")
 

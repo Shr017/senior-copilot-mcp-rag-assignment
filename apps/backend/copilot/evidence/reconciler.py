@@ -10,12 +10,11 @@ reconciler turns them into one evidence bundle:
   never given a citable identifier,
 * every step that did not produce a result is recorded as a gap, in words,
 * a superseded and a current revision of the same document retrieved
-  together are recorded as a conflict, with the values on which they differ.
+  together are recorded as a conflict.
 
 The answer may cite only identifiers that exist in this bundle.
 """
 
-import re
 from collections import defaultdict
 
 from copilot.domain.evidence import (
@@ -35,20 +34,6 @@ SUPERSEDED = "superseded"
 _QUARANTINE_PREFIX = "Q"
 _WEAK_CONFIDENCE = "low"
 _NO_CONFIDENCE = "none"
-
-# A number followed by a unit, e.g. "0.5 bar", "30 minutes", "85 C".
-_MEASUREMENT = re.compile(
-    r"(?<![\w.])(\d+(?:\.\d+)?)\s*"
-    r"(bar g|bar|mm/s|minutes|minute|hours|hour|seconds|second|days|day|percent|%|C)(?![\w/])"
-)
-_UNIT_ALIASES = {
-    "minute": "minutes",
-    "hour": "hours",
-    "second": "seconds",
-    "day": "days",
-    "%": "percent",
-    "bar g": "bar",
-}
 
 
 class EvidenceReconciler:
@@ -113,10 +98,10 @@ class EvidenceReconciler:
 def find_revision_conflicts(documents: list[DocumentEvidence]) -> list[Conflict]:
     """Report documents retrieved in both a current and a superseded revision.
 
-    Where the same section was retrieved from both revisions, the description
-    names the measurements that appear in one and not in the other, which is
-    where a reader is most likely to be misled. Passages from different
-    sections are not compared, because their values describe different things.
+    The conflict names both revisions and cites every passage of each, so the
+    user can compare them in the evidence panel. It does not try to say what
+    differs: only parts of each revision were retrieved, and a comparison of
+    parts would report differences that are not there.
     """
     by_document: dict[str, list[DocumentEvidence]] = defaultdict(list)
     for document in documents:
@@ -128,46 +113,18 @@ def find_revision_conflicts(documents: list[DocumentEvidence]) -> list[Conflict]
         superseded = [item for item in passages if item.status == SUPERSEDED]
         if not current or not superseded:
             continue
-        current_revision = current[0].revision
-        old_revision = superseded[0].revision
-        description = (
-            f"{doc_id} was retrieved in revision {old_revision} (superseded) and revision "
-            f"{current_revision} (current). Revision {current_revision} is authoritative."
-        )
-        for section in sorted({_section(item) for item in superseded}):
-            old_values = _measurements([i for i in superseded if _section(i) == section])
-            new_values = _measurements([i for i in current if _section(i) == section])
-            if not new_values or old_values == new_values:
-                continue
-            description += (
-                f" In section '{section}' revision {old_revision} states "
-                f"{_join(sorted(old_values - new_values))}; revision {current_revision} "
-                f"states {_join(sorted(new_values - old_values))}."
-            )
         conflicts.append(
             Conflict(
-                description=description,
+                description=(
+                    f"{doc_id} was retrieved in revision {superseded[0].revision} (superseded) "
+                    f"and revision {current[0].revision} (current). Revision "
+                    f"{current[0].revision} is authoritative; statements from revision "
+                    f"{superseded[0].revision} are not used for recommendations."
+                ),
                 evidence_ids=[item.id for item in current] + [item.id for item in superseded],
             )
         )
     return conflicts
-
-
-def _section(document: DocumentEvidence) -> str:
-    """Return the heading a passage sits under, in a form comparable across revisions."""
-    return document.section_path[-1].strip().lower() if document.section_path else ""
-
-
-def _measurements(passages: list[DocumentEvidence]) -> set[str]:
-    values: set[str] = set()
-    for passage in passages:
-        for number, unit in _MEASUREMENT.findall(passage.text):
-            values.add(f"{number} {_UNIT_ALIASES.get(unit, unit)}")
-    return values
-
-
-def _join(values: list[str]) -> str:
-    return ", ".join(values) if values else "no differing value"
 
 
 def _to_evidence(identifier: str, step_id: str, passage: RetrievedPassage) -> DocumentEvidence:
