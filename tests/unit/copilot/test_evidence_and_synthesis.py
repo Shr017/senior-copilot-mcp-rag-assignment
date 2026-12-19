@@ -278,6 +278,7 @@ def test_reconciler_records_every_step_that_did_not_contribute() -> None:
         "plant.find changes data and is waiting for your approval.",
         "plant.find was rejected and not carried out.",
     ]
+    assert bundle.awaiting_approval == ["plant.find"]
 
 
 @pytest.mark.parametrize(
@@ -585,6 +586,52 @@ async def test_template_answer_with_no_evidence_says_so() -> None:
     assert answer.summary.text.startswith("No evidence could be gathered")
     assert answer.summary.supported is False
     assert answer.confidence == "low"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("waiting", "expected"),
+    [
+        (
+            ["issue-tracker.create_issue"],
+            "issue-tracker.create_issue is prepared and waits for your approval. "
+            "Nothing is written until you approve.",
+        ),
+        (
+            ["issue-tracker.create_issue", "maintenance-workorders.create_work_order"],
+            "2 writes are prepared and wait for your approval: issue-tracker.create_issue, "
+            "maintenance-workorders.create_work_order. Nothing is written until you approve.",
+        ),
+    ],
+)
+async def test_template_answer_for_a_run_that_only_prepared_writes_says_what_waits(
+    waiting: list[str], expected: str
+) -> None:
+    gaps = [f"{subject} changes data and is waiting for your approval." for subject in waiting]
+
+    answer = await TemplateSynthesizer().synthesize(
+        request_for(EvidenceBundle(gaps=gaps, awaiting_approval=waiting))
+    )
+
+    assert answer.summary.text == expected
+    assert answer.summary.supported is True
+    assert answer.gaps == gaps
+    assert answer.confidence == "high"
+    assert "nothing was looked up" in answer.confidence_reason
+
+
+@pytest.mark.anyio
+async def test_model_is_not_asked_to_write_an_answer_from_no_evidence() -> None:
+    llm = ScriptedLlm({"summary": {"text": "Invented.", "citations": []}})
+    bundle = EvidenceBundle(gaps=["alarm-management.search_assets failed (TIMEOUT): slow"])
+
+    answer = await LlmSynthesizer(
+        llm, TemplateSynthesizer(), find_instruction_like_text
+    ).synthesize(request_for(bundle))
+
+    assert llm.calls == []
+    assert answer.synthesizer == "template"
+    assert answer.gaps == bundle.gaps
 
 
 @pytest.mark.anyio

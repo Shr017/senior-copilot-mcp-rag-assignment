@@ -20,8 +20,10 @@ from typing import Any
 import anyio
 
 from copilot.domain.approval import ApprovalDecision, ApprovalRequest, ApprovalStatus
+from copilot.domain.evidence import EvidenceBundle
 from copilot.domain.plan import PlanStep
 from copilot.domain.run import StepError, StepRun
+from copilot.evidence.gaps import describe_gap, step_subject
 from copilot.registry.registry import ToolRegistry
 from copilot.store.sqlite_store import CopilotStore
 from opskit.approval import APPROVAL_ARGUMENT, ApprovalSigner
@@ -68,12 +70,23 @@ class ApprovalOutcome:
         step: The plan step as it now stands in the stored run.
         output: The tool's result when the write was executed.
         error: Why the write failed, when it did.
+        gaps: What the run still lacks now that the decision is made, or None
+            when the run is not stored.
     """
 
     approval: ApprovalRequest
     step: StepRun | None
     output: Any = None
     error: StepError | None = None
+    gaps: list[str] | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class _Effect:
+    """A decided step and the gaps of its run, as they now stand in the store."""
+
+    step: StepRun | None = None
+    gaps: list[str] | None = None
 
 
 class ApprovalService:
@@ -186,7 +199,7 @@ class ApprovalService:
             now = self._clock()
             if now >= approval.expires_at:
                 expired = await self._finish(approval, "expired", now)
-                await self._update_step(
+                await self._record_effect(
                     expired,
                     status="skipped",
                     error=StepError(
@@ -198,8 +211,8 @@ class ApprovalService:
 
             if decision == "reject":
                 finished = await self._finish(approval, "rejected", now)
-                step = await self._update_step(finished, status="rejected")
-                return ApprovalOutcome(approval=finished, step=step)
+                effect = await self._record_effect(finished, status="rejected")
+                return ApprovalOutcome(approval=finished, step=effect.step, gaps=effect.gaps)
 
             if self._signer is None:
                 error = StepError(
@@ -209,8 +222,10 @@ class ApprovalService:
                     ),
                 )
                 finished = await self._finish(approval, "failed", now)
-                step = await self._update_step(finished, status="failed", error=error)
-                return ApprovalOutcome(approval=finished, step=step, error=error)
+                effect = await self._record_effect(finished, status="failed", error=error)
+                return ApprovalOutcome(
+                    approval=finished, step=effect.step, error=error, gaps=effect.gaps
+                )
 
             claimed = await self._finish(approval, "executing", now)
             token = self._signer.issue(
@@ -230,7 +245,7 @@ class ApprovalService:
             trace,
         )
         finished = await self._finish(approval, "executed" if outcome.ok else "failed", now)
-        step = await self._update_step(
+        effect = await self._record_effect(
             finished,
             status="completed" if outcome.ok else "failed",
             output=outcome.output,
@@ -248,7 +263,11 @@ class ApprovalService:
             outcome="ok" if outcome.ok else "error",
         )
         return ApprovalOutcome(
-            approval=finished, step=step, output=outcome.output, error=outcome.error
+            approval=finished,
+            step=effect.step,
+            output=outcome.output,
+            error=outcome.error,
+            gaps=effect.gaps,
         )
 
     async def _finish(
@@ -258,20 +277,48 @@ class ApprovalService:
         await self._store.save_approval(finished)
         return finished
 
-    async def _update_step(self, approval: ApprovalRequest, **changes: Any) -> StepRun | None:
-        """Write the decision's effect into the stored run, so the trace stays truthful."""
+    async def _record_effect(self, approval: ApprovalRequest, **changes: Any) -> _Effect:
+        """Write the decision's effect into the stored run, so the trace stays truthful.
+
+        The step is changed and the gaps of the run's evidence are brought in
+        line with it. The answer is left alone: it is what the copilot said
+        before the decision was made.
+        """
         record = await self._store.get_run(approval.run_id)
         if record is None:
-            return None
+            return _Effect()
         updated: StepRun | None = None
+        evidence = record.evidence
         steps: list[StepRun] = []
         for step in record.steps:
             if step.step_id == approval.step_id:
-                step = step.model_copy(update=changes)
-                updated = step
+                updated = step.model_copy(update=changes)
+                evidence = _after_decision(evidence, step, updated)
+                step = updated
             steps.append(step)
-        await self._store.save_run(record.model_copy(update={"steps": steps}))
-        return updated
+        await self._store.save_run(record.model_copy(update={"steps": steps, "evidence": evidence}))
+        return _Effect(step=updated, gaps=list(evidence.gaps))
+
+
+def _after_decision(evidence: EvidenceBundle, before: StepRun, after: StepRun) -> EvidenceBundle:
+    """Return the evidence of a run with its gaps describing the decided step.
+
+    A write that was carried out is no longer a gap; one that was rejected,
+    failed or expired stays a gap, with the sentence that now applies.
+    """
+    gaps = list(evidence.gaps)
+    stale, current = describe_gap(before), describe_gap(after)
+    replacement = [] if current is None else [current]
+    if stale in gaps:
+        position = gaps.index(stale)
+        gaps[position : position + 1] = replacement
+    else:
+        gaps.extend(replacement)
+    waiting = list(evidence.awaiting_approval)
+    subject = step_subject(before)
+    if after.status != "awaiting_approval" and subject in waiting:
+        waiting.remove(subject)
+    return evidence.model_copy(update={"gaps": gaps, "awaiting_approval": waiting})
 
 
 def _summarise(step: PlanStep, arguments: dict[str, Any]) -> str:

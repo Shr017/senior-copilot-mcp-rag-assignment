@@ -13,6 +13,7 @@ from copilot.approvals.service import (
     ApprovalStateError,
 )
 from copilot.domain.approval import ApprovalRequest
+from copilot.domain.evidence import EvidenceBundle
 from copilot.domain.plan import PlanStep
 from copilot.domain.record import RunRecord
 from copilot.domain.run import StepRun
@@ -26,6 +27,8 @@ TRACE = TraceContext(trace_id="trace-approval")
 STARTED = datetime(2026, 7, 1, 9, 0, tzinfo=UTC)
 STEP = PlanStep(id="s2", kind="tool", purpose="Store a note", server=RECORDS, tool="write_note")
 ARGUMENTS = {"title": "Clean strainer", "body": "Differential pressure high."}
+OTHER_GAP = "No supporting document was found for 'strainer'."
+WAITING_GAP = f"{RECORDS}.write_note changes data and is waiting for your approval."
 
 
 class Clock:
@@ -62,6 +65,9 @@ def run_record(
                 arguments=ARGUMENTS,
             )
         ],
+        "evidence": EvidenceBundle(
+            gaps=[OTHER_GAP, WAITING_GAP], awaiting_approval=[f"{RECORDS}.write_note"]
+        ),
     }
     return RunRecord.model_validate({**fields, **changes})
 
@@ -137,6 +143,9 @@ async def test_approval_executes_the_write_and_updates_the_stored_trace(
     assert stored.steps[0].output == {"note_id": "N-1", "title": "Clean strainer"}
     assert stored.steps[0].trace_id == "trace-approval"
     assert outcome.step == stored.steps[0]
+    assert outcome.gaps == [OTHER_GAP]
+    assert stored.evidence.gaps == [OTHER_GAP]
+    assert stored.evidence.awaiting_approval == []
 
 
 @pytest.mark.anyio
@@ -152,6 +161,10 @@ async def test_rejection_writes_nothing(
     stored = await store.get_run("run-1")
     assert stored is not None
     assert stored.steps[0].status == "rejected"
+    rejected_gap = f"{RECORDS}.write_note was rejected and not carried out."
+    assert outcome.gaps == [OTHER_GAP, rejected_gap]
+    assert stored.evidence.gaps == [OTHER_GAP, rejected_gap]
+    assert stored.evidence.awaiting_approval == []
 
 
 @pytest.mark.anyio
@@ -194,6 +207,12 @@ async def test_expired_request_cannot_be_approved(
     assert run.steps[0].status == "skipped"
     assert run.steps[0].error is not None
     assert run.steps[0].error.code == "APPROVAL_EXPIRED"
+    assert run.evidence.gaps == [
+        OTHER_GAP,
+        f"{RECORDS}.write_note was skipped: "
+        "The approval request expired before a decision was made.",
+    ]
+    assert run.evidence.awaiting_approval == []
 
 
 @pytest.mark.anyio
@@ -319,6 +338,9 @@ async def test_approval_without_a_signing_key_fails_clearly(
     assert outcome.error is not None
     assert outcome.error.code == "APPROVAL_NOT_CONFIGURED"
     assert script.notes == []
+    assert outcome.gaps is not None
+    assert outcome.gaps[0] == OTHER_GAP
+    assert outcome.gaps[1].startswith(f"{RECORDS}.write_note failed (APPROVAL_NOT_CONFIGURED)")
 
 
 # --- store ------------------------------------------------------------------

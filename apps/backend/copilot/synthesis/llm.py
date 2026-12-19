@@ -126,6 +126,10 @@ class LlmSynthesizer:
 
     async def synthesize(self, request: SynthesisRequest) -> Answer:
         """Return the model's answer, or the template answer if the model fails."""
+        if not request.evidence.tools and not request.evidence.documents:
+            # With no evidence there is nothing for a model to compose from,
+            # and nothing it could cite. The fixed rules say what is missing.
+            return await self._fallback.synthesize(request)
         messages = [
             LlmMessage("system", SYSTEM_PROMPT),
             LlmMessage(

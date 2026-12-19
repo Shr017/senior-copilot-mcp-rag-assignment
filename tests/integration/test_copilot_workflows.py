@@ -151,7 +151,18 @@ def test_drafted_issue_is_filed_only_after_approval(client: TestClient, tmp_path
     assert "approval" not in write["arguments"]
     approval = confirm.data("approval_required")["approval"]
     assert approval["status"] == "pending"
-    assert any("waiting for your approval" in gap for gap in confirm.answer["gaps"])
+    waiting = "issue-tracker.create_issue changes data and is waiting for your approval."
+    assert confirm.answer["gaps"] == [waiting]
+    assert confirm.answer["summary"] == {
+        "text": (
+            "issue-tracker.create_issue is prepared and waits for your approval. "
+            "Nothing is written until you approve."
+        ),
+        "citations": [],
+        "supported": True,
+    }
+    assert confirm.answer["confidence"] == "high"
+    assert confirm.evidence["awaiting_approval"] == ["issue-tracker.create_issue"]
     assert not (tmp_path / "issues.json").exists()
 
     decision = client.post(
@@ -164,11 +175,17 @@ def test_drafted_issue_is_filed_only_after_approval(client: TestClient, tmp_path
     assert outcome["output"]["number"] == 1
     assert outcome["output"]["title"] == draft["title"]
     assert outcome["step"]["status"] == "completed"
+    assert outcome["gaps"] == []
     stored = json.loads((tmp_path / "issues.json").read_text(encoding="utf-8"))
     assert [issue["title"] for issue in stored] == [draft["title"]]
     record = client.get(f"/api/runs/{confirm.run_id}").json()
     assert record["steps"][0]["status"] == "completed"
     assert record["steps"][0]["output"]["number"] == 1
+    # The write is no longer reported as missing, and the answer still reads
+    # as it was given before the decision.
+    assert record["evidence"]["gaps"] == []
+    assert record["evidence"]["awaiting_approval"] == []
+    assert record["answer"]["gaps"] == [waiting]
 
 
 def test_an_approval_cannot_be_used_twice_and_a_rejection_writes_nothing(
@@ -187,6 +204,9 @@ def test_an_approval_cannot_be_used_twice_and_a_rejection_writes_nothing(
 
     assert rejected.json()["approval"]["status"] == "rejected"
     assert rejected.json()["step"]["status"] == "rejected"
+    assert rejected.json()["gaps"] == [
+        "issue-tracker.create_issue was rejected and not carried out."
+    ]
     assert again.status_code == 409
     assert again.json()["error"]["code"] == "CONFLICT"
     assert "already executed" in again.json()["error"]["message"]

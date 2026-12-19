@@ -27,7 +27,7 @@ from copilot.domain.evidence import (
     ToolEvidence,
 )
 from copilot.domain.plan import Plan
-from copilot.domain.run import StepRun
+from copilot.evidence.gaps import describe_gap, step_subject
 from copilot.execution.executor import ExecutionResult
 from copilot.retrieval.port import RetrievedPassage
 
@@ -90,7 +90,12 @@ class EvidenceReconciler:
                     f"({outcome.confidence_reason})."
                 )
 
-        bundle.gaps.extend(_gap_for(run) for run in execution.steps if _is_gap(run))
+        for run in execution.steps:
+            gap = describe_gap(run)
+            if gap is not None:
+                bundle.gaps.append(gap)
+            if run.status == "awaiting_approval":
+                bundle.awaiting_approval.append(step_subject(run))
         bundle.conflicts = find_revision_conflicts(bundle.documents)
         return bundle
 
@@ -129,21 +134,3 @@ def find_revision_conflicts(documents: list[DocumentEvidence]) -> list[Conflict]
 
 def _to_evidence(identifier: str, step_id: str, passage: RetrievedPassage) -> DocumentEvidence:
     return DocumentEvidence(id=identifier, step_id=step_id, **passage.model_dump())
-
-
-def _is_gap(run: StepRun) -> bool:
-    return run.status in ("failed", "skipped", "awaiting_approval", "rejected")
-
-
-def _gap_for(run: StepRun) -> str:
-    """Describe in one sentence what a step failed to contribute."""
-    subject = f"{run.server}.{run.tool}" if run.kind == "tool" else "Document retrieval"
-    if run.status == "failed" and run.error is not None:
-        return f"{subject} failed ({run.error.code}): {run.error.message}"
-    if run.status == "skipped":
-        return f"{subject} was skipped: {run.skip_reason}"
-    if run.status == "awaiting_approval":
-        return f"{subject} changes data and is waiting for your approval."
-    if run.status == "rejected":
-        return f"{subject} was rejected and not carried out."
-    return f"{subject} did not complete."

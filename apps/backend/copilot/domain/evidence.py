@@ -75,6 +75,10 @@ class EvidenceBundle(BaseModel):
     gaps: list[str] = Field(
         default_factory=list, description="What could not be obtained, and why."
     )
+    awaiting_approval: list[str] = Field(
+        default_factory=list,
+        description="Writes that wait for the user's approval, each as 'server.tool'.",
+    )
     retrieval_confidence: RetrievalConfidence | None = None
     retrieval_query: str | None = None
 

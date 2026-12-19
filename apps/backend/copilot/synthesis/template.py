@@ -45,6 +45,8 @@ class TemplateSynthesizer:
     async def synthesize(self, request: SynthesisRequest) -> Answer:
         """Return the answer for ``request``."""
         evidence = request.evidence
+        if evidence.awaiting_approval and not evidence.tools and not evidence.documents:
+            return _pending_writes(evidence)
         facts = describe(evidence.tools)
         documents = [doc for doc in evidence.documents if doc.status != SUPERSEDED]
         terms = [*facts.focus_terms, *facts.asset_terms, request.message]
@@ -179,6 +181,32 @@ def _summarise(
     if evidence.gaps:
         text += " Some sources could not be used; see the gaps."
     return Statement(text=text, citations=list(dict.fromkeys(citations)))
+
+
+def _pending_writes(evidence: EvidenceBundle) -> Answer:
+    """Answer a run that looked nothing up and only prepared writes.
+
+    The summary describes the state of the run, not the plant, so it needs no
+    citation and is not marked as unsupported.
+    """
+    subjects = evidence.awaiting_approval
+    if len(subjects) == 1:
+        text = (
+            f"{subjects[0]} is prepared and waits for your approval. "
+            "Nothing is written until you approve."
+        )
+    else:
+        text = (
+            f"{len(subjects)} writes are prepared and wait for your approval: "
+            f"{', '.join(subjects)}. Nothing is written until you approve."
+        )
+    return Answer(
+        summary=Statement(text=text, citations=[]),
+        gaps=list(evidence.gaps),
+        confidence="high",
+        confidence_reason="Taken directly from the execution of this run; nothing was looked up.",
+        synthesizer="template",
+    )
 
 
 def _confidence(

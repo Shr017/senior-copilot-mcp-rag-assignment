@@ -115,12 +115,16 @@ The acceptance request is used as the example:
 7. **Reconciliation.** Completed tool steps become tool evidence `T1..T8`,
    retrieved passages become document evidence `D1..D6`, quarantined passages
    are set aside, failed or skipped steps become stated gaps, and a superseded
-   revision retrieved beside the current one becomes a conflict.
+   revision retrieved beside the current one becomes a conflict. A write that
+   waits for approval is listed in `awaiting_approval` and as a gap; once it
+   is decided, the gap is removed or replaced by what happened to the write.
 8. **Synthesis.** The synthesizer writes the structured answer: summary,
    findings, contributing factors, recommended actions, how the documents
    influenced the recommendation, conflicts, gaps and confidence. Every
    citation is checked against the evidence that exists; a statement left
-   without a valid citation is marked as unsupported.
+   without a valid citation is marked as unsupported. A run that gathered no
+   evidence is never given to the language model: fixed rules state what is
+   missing, or which write waits for approval.
 9. **Storage and display.** The run record (plan, step trace, evidence, answer)
    is stored. The GUI draws the execution graph from the events, shows the
    evidence, and resolves each citation marker to its source.
@@ -220,7 +224,7 @@ results, and without it a retrieval cannot be explained afterwards.
 | GET | `/api/conversations/{id}` | Stored runs of a conversation and the approvals they asked for |
 | GET | `/api/runs/{id}` | Plan, step trace, evidence and answer of one run |
 | GET | `/api/runs/{id}/approvals` | Approvals one run asked for, as they stand now |
-| POST | `/api/approvals/{id}` | Approve or reject a pending write. A refusal (409) names the request's state in `error.details.approval_status` |
+| POST | `/api/approvals/{id}` | Approve or reject a pending write. The reply carries the request, the step as it now stands, the tool's output or error, and the `gaps` of the run after the decision. A refusal (409) names the request's state in `error.details.approval_status` |
 | GET | `/api/rag/documents` | Indexed documents |
 | GET | `/api/config` | Non-secret runtime settings |
 | GET | `/health` | Liveness and MCP server status |

@@ -228,7 +228,7 @@ def test_model_cannot_execute_a_write_by_planning_it(backend: Any, tmp_path: Any
             }
         ],
     }
-    llm = ScriptedLlm(write_plan, without_token, {"summary": {"text": "Pending.", "citations": []}})
+    llm = ScriptedLlm(write_plan, without_token)
     with backend(llm=llm) as client:
         run = chat(client, "File an issue for BFP-101")
 
@@ -237,14 +237,20 @@ def test_model_cannot_execute_a_write_by_planning_it(backend: Any, tmp_path: Any
     assert "approval" not in step["arguments"]
     assert run.types().count("approval_required") == 1
     assert not (tmp_path / "issues.json").exists()
-    assert len(llm.calls) == 3
+    # The plan and its correction were asked of the model. The answer was not:
+    # the run gathered no evidence, so there was nothing to compose from.
+    assert [purpose for purpose, _messages in llm.calls] == ["planning", "planning"]
+    assert run.answer["summary"]["text"].startswith(
+        "issue-tracker.create_issue is prepared and waits for your approval."
+    )
+    assert run.answer["synthesizer"] == "template"
 
 
 def test_confirming_a_draft_files_exactly_what_was_drafted_without_asking_the_model(
     backend: Any, tmp_path: Any
 ) -> None:
     outage = LlmUnavailableError("model is down")
-    llm = ScriptedLlm(outage, outage, outage)
+    llm = ScriptedLlm(outage, outage)
     with backend(llm=llm) as client:
         drafted = chat(
             client,
@@ -259,7 +265,7 @@ def test_confirming_a_draft_files_exactly_what_was_drafted_without_asking_the_mo
             f"/api/approvals/{approval['approval_id']}", json={"decision": "approve"}
         ).json()
 
-    assert [purpose for purpose, _messages in llm.calls] == ["planning", "synthesis", "synthesis"]
+    assert [purpose for purpose, _messages in llm.calls] == ["planning", "synthesis"]
     assert confirmed.plan["planner"] == "rule-based"
     assert approval["arguments"]["title"] == draft["title"]
     assert approval["arguments"]["body"] == draft["body"]

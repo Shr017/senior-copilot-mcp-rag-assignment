@@ -224,6 +224,7 @@ async def decide_approval(
         "step": outcome.step.model_dump(mode="json") if outcome.step is not None else None,
         "output": outcome.output,
         "error": outcome.error.model_dump() if outcome.error is not None else None,
+        "gaps": outcome.gaps,
     }
 
 
