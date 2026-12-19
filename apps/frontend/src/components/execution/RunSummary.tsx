@@ -30,7 +30,9 @@ export function RunSummary({ run }: RunSummaryProps) {
   const status = run.status === null ? IN_PROGRESS : RUN_STATUS[run.status];
   return (
     <div className="run-summary">
-      <p className="run-summary__request">{run.message}</p>
+      <p className="run-summary__request" title={run.message}>
+        {run.message}
+      </p>
       <p className="run-summary__facts">
         <Badge tone={status.tone} icon={status.icon}>
           {status.label}

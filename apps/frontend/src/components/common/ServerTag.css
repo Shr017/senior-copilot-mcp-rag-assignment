@@ -1,4 +1,6 @@
 .server-tag {
+  --server: var(--server-documents);
+
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -7,25 +9,46 @@
   font-size: var(--text-sm);
 }
 
+.server-tag--1 {
+  --server: var(--server-1);
+}
+
+.server-tag--2 {
+  --server: var(--server-2);
+}
+
+.server-tag--3 {
+  --server: var(--server-3);
+}
+
+.server-tag--4 {
+  --server: var(--server-4);
+}
+
+.server-tag--5 {
+  --server: var(--server-5);
+}
+
 .server-tag__mark {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  min-width: 2rem;
+  min-width: 1.875rem;
   height: 1.25rem;
   padding: 0 var(--space-1);
-  border-radius: var(--radius-sm);
-  background: var(--color-text);
-  color: var(--color-surface);
+  border-radius: 5px;
+  background: var(--server);
+  color: var(--color-on-server);
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
 }
 
 .server-tag__name {
   overflow: hidden;
+  font-weight: 550;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

@@ -4,9 +4,9 @@
 
 export const NODE_WIDTH = 184;
 export const NODE_HEIGHT = 128;
-export const COLUMN_GAP = 28;
-export const ROW_GAP = 12;
-export const PADDING = 12;
+export const COLUMN_GAP = 32;
+export const ROW_GAP = 16;
+export const PADDING = 16;
 
 export interface GraphStep {
   id: string;

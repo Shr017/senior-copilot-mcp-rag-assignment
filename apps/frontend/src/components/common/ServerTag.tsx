@@ -1,7 +1,8 @@
-// Identifies the MCP server that handles a step, by monogram and name. A
-// retrieval step has no server; it is tagged as the document index instead.
+// Names the MCP server that handled a step or tool call, with its monogram
+// on the colour of that server, so that a chain across servers is visible at
+// a glance. Document retrieval is not an MCP call and is labelled as such.
 
-import { serverMonogram } from '../../lib/serverMark';
+import { serverColorIndex, serverMonogram } from '../../lib/serverMark';
 import { Icon } from '../icons/Icon';
 import './ServerTag.css';
 
@@ -13,7 +14,7 @@ interface ServerTagProps {
 export function ServerTag({ server }: ServerTagProps) {
   if (server === null) {
     return (
-      <span className="server-tag">
+      <span className="server-tag server-tag--documents">
         <span className="server-tag__mark">
           <Icon name="document" size={12} />
         </span>
@@ -22,7 +23,7 @@ export function ServerTag({ server }: ServerTagProps) {
     );
   }
   return (
-    <span className="server-tag">
+    <span className={`server-tag server-tag--${serverColorIndex(server)}`}>
       <span className="server-tag__mark" aria-hidden="true">
         {serverMonogram(server)}
       </span>

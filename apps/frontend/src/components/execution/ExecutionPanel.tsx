@@ -7,6 +7,7 @@ import type { Resource } from '../../hooks/useResource';
 import { orderedSteps, type ApprovalView, type RunView } from '../../state/runState';
 import { StateNotice } from '../common/StateNotice';
 import { Icon } from '../icons/Icon';
+import { EmptyGraph } from './EmptyGraph';
 import { ExecutionGraph } from './ExecutionGraph';
 import { ExecutionTimeline } from './ExecutionTimeline';
 import { PlanSummary } from './PlanSummary';
@@ -49,6 +50,7 @@ export function ExecutionPanel({
     return (
       <div className="execution">
         <h2>Execution</h2>
+        <EmptyGraph />
         <StateNotice kind="empty" title="No run yet">
           Send a request to see its plan, the MCP server and tool behind every step, and the trace.
         </StateNotice>

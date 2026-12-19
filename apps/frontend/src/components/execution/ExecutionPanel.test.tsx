@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ServerDescriptor } from '../../api/types';
 import type { Resource } from '../../hooks/useResource';
+import { PADDING } from '../../lib/graphLayout';
 import type { ApprovalView, RunView } from '../../state/runState';
 import { newApprovalView } from '../../state/runState';
 import { events } from '../../test/fixtures/acceptanceRun';
@@ -74,11 +75,46 @@ describe('the execution graph', () => {
 
     const left = (stepId: string) => node(stepId).parentElement?.style.left;
 
-    expect(left('asset')).toBe('12px');
+    expect(left('asset')).toBe(`${PADDING}px`);
     expect(left('summary')).toBe(left('latest'));
     expect(left('recommendations')).toBe(left('documents'));
     expect(left('summary')).not.toBe(left('asset'));
     expect(container.querySelectorAll('path.graph__edge')).toHaveLength(9);
+  });
+
+  it('draws an edge in the state of the step it leads to', () => {
+    // The first step has completed, the six that need it are running, and the
+    // two after those have not started.
+    const { container, rerender } = render(<Harness run={runAfter(events.slice(0, 10))} />);
+    const link = (from: string, to: string) => {
+      const element = container.querySelector(`[data-from="${from}"][data-to="${to}"]`);
+      if (element === null) {
+        throw new Error(`No edge from ${from} to ${to}`);
+      }
+      return element;
+    };
+
+    expect(container.querySelectorAll('.graph__link--flowing')).toHaveLength(6);
+    expect(link('asset', 'correlation')).toHaveClass('tone-info', 'graph__link--flowing');
+    expect(link('latest', 'recommendations')).toHaveClass('tone-neutral', 'graph__link--idle');
+
+    rerender(<Harness run={runAfter(events)} />);
+
+    expect(container.querySelectorAll('.graph__link--flowing, .graph__link--idle')).toHaveLength(0);
+    expect(link('asset', 'correlation')).toHaveClass('tone-success');
+    expect(link('latest', 'recommendations')).toHaveClass('tone-success');
+  });
+
+  it('leaves the edge into a skipped step idle and marks the edges of the selected step', async () => {
+    const { container } = render(<Harness run={runAfter(failureEvents)} />);
+    const link = container.querySelector('[data-from="latest"][data-to="recommendations"]');
+
+    expect(link).toHaveClass('tone-muted', 'graph__link--idle');
+    expect(link).not.toHaveClass('graph__link--active');
+
+    await userEvent.click(node('recommendations'));
+
+    expect(link).toHaveClass('graph__link--active');
   });
 
   it('shows the live state of each step while events arrive', () => {

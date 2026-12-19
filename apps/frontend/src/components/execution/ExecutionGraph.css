@@ -1,10 +1,23 @@
+/*
+ * The graph is drawn on a dotted canvas. The dots scroll with the nodes, so
+ * the canvas reads as one sheet larger than its frame.
+ */
+
 .graph {
   /* As tall as the window allows once the run header above it is accounted for. */
-  max-height: clamp(18rem, calc(100vh - 21rem), 60rem);
+  max-height: clamp(18rem, calc(100vh - 22rem), 60rem);
   overflow: auto;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-sunken);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-sunken);
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    color-mix(in oklch, var(--color-border-strong) 55%, transparent) 1px,
+    transparent 1.5px
+  );
+  background-size: 18px 18px;
+  background-attachment: local;
+  box-shadow: inset 0 1px 3px var(--shadow-color);
 }
 
 .graph__canvas {
@@ -16,44 +29,134 @@
   inset: 0;
 }
 
+/* Edges: an edge has the colour of the state of the step it leads to. */
+
 .graph__edge {
   fill: none;
-  stroke: var(--color-border-strong);
+  stroke: var(--tone-solid);
   stroke-width: 1.5;
+  stroke-linecap: round;
+  transition: stroke var(--transition-slow);
 }
 
-.graph__edge--active {
-  stroke: var(--color-accent);
-  stroke-width: 2.5;
+.graph__port {
+  fill: var(--color-raised);
+  stroke: var(--tone-solid);
+  stroke-width: 1.5;
+  transition: stroke var(--transition-slow);
 }
+
+/* Nothing has passed along this edge yet. */
+.graph__link--idle .graph__edge {
+  stroke-dasharray: 2 6;
+}
+
+/* The step the edge leads to is being worked on: the line moves toward it. */
+.graph__link--flowing .graph__edge {
+  stroke-dasharray: 7 7;
+  animation: graph-flow 700ms linear infinite;
+}
+
+.graph__link--active .graph__edge {
+  stroke-width: 3;
+}
+
+.graph__link--active .graph__port {
+  fill: var(--tone-solid);
+}
+
+@keyframes graph-flow {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
+
+/* Nodes */
 
 .graph__node {
   position: absolute;
+  animation: rise-in 360ms var(--ease-out) backwards;
+}
+
+.graph__node--column-1 {
+  animation-delay: 60ms;
+}
+
+.graph__node--column-2 {
+  animation-delay: 120ms;
+}
+
+.graph__node--column-3 {
+  animation-delay: 180ms;
+}
+
+.graph__node--column-4 {
+  animation-delay: 240ms;
 }
 
 .graph-node {
+  position: relative;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto auto;
   gap: var(--space-1);
   width: 100%;
   height: 100%;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid color-mix(in oklch, var(--tone) 50%, transparent);
+  border: 1px solid color-mix(in oklch, var(--tone-solid) 55%, var(--color-border));
   border-radius: var(--radius-md);
-  background: color-mix(in oklch, var(--tone-tint) 45%, var(--color-surface));
+  background: color-mix(in oklch, var(--tone-tint) 38%, var(--color-raised));
+  box-shadow: var(--shadow-2);
   font-size: var(--text-sm);
   line-height: 1.4;
   text-align: left;
-  transition: box-shadow var(--transition-fast);
+  transition:
+    background-color var(--transition-slow),
+    border-color var(--transition-slow),
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast);
 }
 
 .graph-node:hover {
-  box-shadow: 0 0 0 1px var(--tone);
+  border-color: var(--tone-solid);
+  box-shadow: var(--shadow-3);
+  transform: translateY(-2px);
 }
 
 .graph-node[aria-pressed='true'] {
   border-color: var(--color-accent);
-  box-shadow: 0 0 0 2px var(--color-accent);
+  box-shadow:
+    0 0 0 2px var(--color-accent),
+    var(--shadow-3);
+}
+
+/* A step that is being worked on is ringed by a slow pulse. */
+.graph-node.tone-info::after,
+.graph-node.tone-warning::after {
+  position: absolute;
+  inset: -5px;
+  border: 2px solid var(--tone-solid);
+  border-radius: calc(var(--radius-md) + 4px);
+  content: '';
+  pointer-events: none;
+  animation: graph-pulse 1.4s var(--ease-out) infinite;
+}
+
+@keyframes graph-pulse {
+  from {
+    opacity: 0.7;
+    transform: scale(0.97);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+
+/* A step that did not run recedes. */
+.graph-node.tone-muted {
+  border-style: dashed;
+  box-shadow: none;
 }
 
 .graph-node__top {
@@ -67,6 +170,7 @@
 .graph-node__id {
   overflow: hidden;
   color: var(--color-text-muted);
+  font-size: var(--text-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -75,15 +179,72 @@
   display: -webkit-box;
   overflow: hidden;
   font-weight: 700;
+  line-height: 1.3;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
 
+.graph-node .server-tag {
+  font-size: var(--text-xs);
+}
+
 .graph-node__summary {
   overflow: hidden;
   color: var(--color-text-muted);
+  font-size: var(--text-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The sketch shown before the first run. */
+
+.empty-graph {
+  width: 100%;
+  max-height: 16rem;
+  padding: var(--space-4);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-sunken);
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    color-mix(in oklch, var(--color-border-strong) 55%, transparent) 1px,
+    transparent 1.5px
+  );
+  background-size: 18px 18px;
+}
+
+.empty-graph__edge {
+  fill: none;
+  stroke: var(--color-border-strong);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 6;
+  stroke-linecap: round;
+}
+
+.empty-graph__node rect {
+  fill: var(--color-raised);
+  stroke: var(--color-border-strong);
+  stroke-width: 1;
+}
+
+.empty-graph__node circle {
+  fill: var(--color-border-strong);
+}
+
+.empty-graph__node line {
+  stroke: var(--color-border);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+/* The last step of the sketch is the answer: it carries the accent. */
+.empty-graph__node:last-of-type rect {
+  stroke: var(--color-accent);
+  stroke-width: 1.5;
+}
+
+.empty-graph__node:last-of-type circle {
+  fill: var(--color-accent);
 }
