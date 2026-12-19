@@ -13,8 +13,7 @@ deterministic.
 import re
 
 from copilot.domain.answer import Answer, Confidence, Draft, Statement
-from copilot.domain.evidence import DocumentEvidence, EvidenceBundle
-from copilot.evidence.reconciler import SUPERSEDED
+from copilot.domain.evidence import SUPERSEDED, DocumentEvidence, EvidenceBundle
 from copilot.synthesis.base import SynthesisRequest, enforce_citations
 from copilot.synthesis.documents import matched_terms, select_excerpt
 from copilot.synthesis.facts import Facts, describe

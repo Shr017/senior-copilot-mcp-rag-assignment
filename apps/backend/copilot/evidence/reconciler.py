@@ -19,6 +19,7 @@ from collections import defaultdict
 
 from copilot.domain.evidence import (
     DOCUMENT_PREFIX,
+    SUPERSEDED,
     TOOL_PREFIX,
     Conflict,
     DocumentEvidence,
@@ -30,7 +31,6 @@ from copilot.domain.run import StepRun
 from copilot.execution.executor import ExecutionResult
 from copilot.retrieval.port import RetrievedPassage
 
-SUPERSEDED = "superseded"
 _QUARANTINE_PREFIX = "Q"
 _WEAK_CONFIDENCE = "low"
 _NO_CONFIDENCE = "none"

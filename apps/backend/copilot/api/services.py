@@ -20,6 +20,7 @@ from copilot.planning.validator import PlanValidator
 from copilot.registry.config import McpServerConfig
 from copilot.registry.registry import ClientFactory, ToolRegistry
 from copilot.retrieval.port import DocumentRetriever
+from copilot.retrieval.rag_adapter import find_instruction_like_text
 from copilot.settings import CopilotSettings
 from copilot.store.sqlite_store import CopilotStore
 from copilot.synthesis.base import Synthesizer
@@ -106,7 +107,7 @@ def build_services(
             LlmPlanner(llm, validator, max_corrections=settings.llm_plan_corrections),
             rule_planner,
         )
-        synthesizer = LlmSynthesizer(llm, TemplateSynthesizer())
+        synthesizer = LlmSynthesizer(llm, TemplateSynthesizer(), find_instruction_like_text)
     executor = PlanExecutor(
         registry,
         retriever,

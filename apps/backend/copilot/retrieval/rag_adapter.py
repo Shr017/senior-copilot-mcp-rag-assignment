@@ -1,9 +1,10 @@
 """Adapter from the copilot's retrieval port to the RAG package.
 
-This is the only module of the backend that imports ``rag``. It translates a
-``RetrievalRequest`` into the RAG package's filters and context, runs the
-synchronous search in a worker thread, and translates the result back into
-the copilot's own types.
+The ``copilot.retrieval`` package is the only part of the backend that
+imports ``rag``: this module at run time, and ``rag_setup`` when the index is
+built at start-up. This module translates a ``RetrievalRequest`` into the RAG
+package's filters and context, runs the synchronous search in a worker thread,
+and translates the result back into the copilot's own types.
 """
 
 from typing import Any
@@ -12,8 +13,18 @@ import anyio
 from pydantic import ValidationError
 
 from copilot.retrieval.port import RetrievalOutcome, RetrievalRequest, RetrievedPassage
+from rag.ingestion.injection import scan_for_injection
 from rag.models import RetrievalContext, RetrievalFilters, RetrievedChunk
 from rag.retrieval.service import RetrievalService
+
+
+def find_instruction_like_text(text: str) -> list[str]:
+    """Return the names of the injection rules that ``text`` triggers.
+
+    These are the rules that quarantine document passages at ingestion. The
+    synthesizer applies them to free text inside tool results as well.
+    """
+    return scan_for_injection(text)
 
 
 class RagDocumentRetriever:

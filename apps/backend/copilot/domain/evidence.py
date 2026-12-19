@@ -13,6 +13,8 @@ type RetrievalConfidence = Literal["high", "medium", "low", "none"]
 
 TOOL_PREFIX = "T"
 DOCUMENT_PREFIX = "D"
+# The status of a document revision that a newer revision has replaced.
+SUPERSEDED = "superseded"
 
 
 class ToolEvidence(BaseModel):
