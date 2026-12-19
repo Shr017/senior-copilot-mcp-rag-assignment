@@ -97,7 +97,7 @@ jobs:
       - name: Start the simulator
         run: |
           uv sync --frozen --no-dev
-          uv run python -m alarm_simulator &
+          .venv/bin/python -m alarm_simulator &
           for attempt in $(seq 1 30); do
             curl --silent --fail http://127.0.0.1:8000/health && break
             sleep 1
