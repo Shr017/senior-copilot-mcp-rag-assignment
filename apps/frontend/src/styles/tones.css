@@ -1,0 +1,44 @@
+/*
+ * Tones: a class sets the pair of colours that badges, graph nodes and
+ * timeline bars draw with. Each tone maps to one step-state colour.
+ */
+
+.tone-neutral {
+  --tone: var(--color-pending);
+  --tone-tint: var(--color-pending-tint);
+}
+
+.tone-info {
+  --tone: var(--color-running);
+  --tone-tint: var(--color-running-tint);
+}
+
+.tone-warning {
+  --tone: var(--color-retrying);
+  --tone-tint: var(--color-retrying-tint);
+}
+
+.tone-success {
+  --tone: var(--color-completed);
+  --tone-tint: var(--color-completed-tint);
+}
+
+.tone-danger {
+  --tone: var(--color-failed);
+  --tone-tint: var(--color-failed-tint);
+}
+
+.tone-muted {
+  --tone: var(--color-skipped);
+  --tone-tint: var(--color-skipped-tint);
+}
+
+.tone-attention {
+  --tone: var(--color-awaiting);
+  --tone-tint: var(--color-awaiting-tint);
+}
+
+.tone-critical {
+  --tone: var(--color-rejected);
+  --tone-tint: var(--color-rejected-tint);
+}

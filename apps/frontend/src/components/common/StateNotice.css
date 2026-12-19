@@ -1,0 +1,28 @@
+.state-notice {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--space-4);
+  color: var(--color-text-muted);
+}
+
+.state-notice--error {
+  color: var(--color-failed);
+}
+
+.state-notice__body {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  min-width: 0;
+}
+
+.state-notice__title {
+  font-weight: 600;
+}
+
+.state-notice__detail {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}

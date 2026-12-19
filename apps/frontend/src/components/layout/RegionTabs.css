@@ -1,0 +1,27 @@
+.region-tabs {
+  display: none;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.region-tabs__tab {
+  flex: 1;
+  min-height: var(--touch-target);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.region-tabs__tab[aria-current='true'] {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-accent-strong);
+}
+
+@media (max-width: 74.99rem) {
+  .region-tabs {
+    display: flex;
+  }
+}

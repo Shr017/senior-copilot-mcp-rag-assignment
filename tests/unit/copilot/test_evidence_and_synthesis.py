@@ -15,6 +15,7 @@ from copilot.retrieval.port import RetrievalOutcome
 from copilot.synthesis.base import SynthesisRequest, count_unsupported, enforce_citations
 from copilot.synthesis.compact import compact
 from copilot.synthesis.documents import matched_terms, select_excerpt, split_sentences
+from copilot.synthesis.facts import describe
 from copilot.synthesis.llm import FALLBACK_NOTE, LlmSynthesizer, build_user_prompt
 from copilot.synthesis.template import TemplateSynthesizer
 from support.llm import ScriptedLlm
@@ -466,6 +467,52 @@ async def test_superseded_documents_inform_conflicts_but_not_actions() -> None:
     assert answer.conflicts[0].citations == ["D1", "D2"]
     assert "Revision C is authoritative" in answer.conflicts[0].text
     assert answer.confidence == "high"
+
+
+def asset(tag: str, name: str) -> dict[str, Any]:
+    return {
+        "asset_id": f"AST-{tag}",
+        "asset_name": name,
+        "tag": tag,
+        "asset_type": "pump",
+        "criticality": "A",
+        "unit": "Unit 1",
+        "site": "NorthPlant",
+    }
+
+
+def fan_out(*outputs: dict[str, Any]) -> dict[str, Any]:
+    """The output of a step that called its tool once per element."""
+    items = [{"item": index, "ok": True, "output": output} for index, output in enumerate(outputs)]
+    return {"items": items, "succeeded": len(items), "failed": 0, "truncated": False}
+
+
+def test_a_step_that_ran_once_per_element_is_described_element_by_element() -> None:
+    searched = fan_out(
+        {"query": "BFP-101", "results": [asset("BFP-101", "Boiler Feed Pump 101")]},
+        {"query": "BFP-102", "results": [asset("BFP-102", "Boiler Feed Pump 102")]},
+    )
+
+    facts = describe([tool_evidence(1, "search_assets", searched)])
+
+    assert [statement.text[:20] for statement in facts.findings] == [
+        "Boiler Feed Pump 101",
+        "Boiler Feed Pump 102",
+    ]
+    assert all(statement.citations == ["T1"] for statement in facts.findings)
+    assert not any("No asset matched" in statement.text for statement in facts.findings)
+
+
+def test_output_of_an_unexpected_shape_costs_its_statement_and_nothing_else() -> None:
+    evidence = [
+        tool_evidence(1, "get_alarm_details", {"unexpected": "shape"}),
+        tool_evidence(2, "search_assets", {"results": [{"tag": "incomplete"}]}),
+        tool_evidence(3, "search_assets", {"results": [asset("BFP-101", "Boiler Feed Pump 101")]}),
+    ]
+
+    facts = describe(evidence)
+
+    assert [statement.citations for statement in facts.findings] == [["T3"]]
 
 
 @pytest.mark.anyio

@@ -1,0 +1,12 @@
+.app {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  height: 100dvh;
+}
+
+.app__main {
+  display: grid;
+  grid-row: 3;
+  min-height: 0;
+  overflow-y: auto;
+}

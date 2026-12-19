@@ -15,6 +15,9 @@ from typing import Any
 
 from copilot.domain.answer import Draft, Statement
 from copilot.domain.evidence import ToolEvidence
+from opskit.logging import get_logger
+
+logger = get_logger(__name__)
 
 _TOP_GROUPS = 5
 _TOP_PAIRS = 3
@@ -64,12 +67,26 @@ type Describer = Callable[[ToolEvidence, Any, Facts], None]
 
 
 def describe(evidence: list[ToolEvidence]) -> Facts:
-    """Return the statements that the given tool evidence supports."""
+    """Return the statements that the given tool evidence supports.
+
+    A step that called its tool once per element of a list is described
+    element by element, each statement citing the step. Output that does not
+    have the shape a describer expects costs that statement and is logged; it
+    never costs the answer, and nothing is stated about it.
+    """
     facts = Facts()
     for item in evidence:
         describer = _DESCRIBERS.get(item.tool)
-        if describer is not None and item.output is not None:
-            describer(item, item.output, facts)
+        if describer is None or item.output is None:
+            continue
+        whole = item.tool in _COMPARES_ELEMENTS
+        for output in [item.output] if whole else _fan_out_outputs(item.output):
+            try:
+                describer(item, output, facts)
+            except (KeyError, TypeError, ValueError, AttributeError, IndexError):
+                logger.exception(
+                    "tool_output_not_described", evidence_id=item.id, mcp_tool=item.tool
+                )
     return facts
 
 
@@ -389,6 +406,10 @@ def _fan_out_outputs(output: Any) -> list[dict[str, Any]]:
         return [item["output"] for item in output["items"] if item.get("ok")]
     return [output] if isinstance(output, dict) else []
 
+
+# Describers that read every element of a for_each step at once, because
+# what they state is a comparison between the elements.
+_COMPARES_ELEMENTS = frozenset({"score_alarm_priority"})
 
 _DESCRIBERS: dict[str, Describer] = {
     "search_assets": _search_assets,

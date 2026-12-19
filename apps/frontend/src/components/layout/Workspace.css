@@ -1,0 +1,50 @@
+.workspace {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.workspace__regions {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 24rem) minmax(0, 1fr) minmax(0, 22rem);
+  min-height: 0;
+}
+
+.workspace__region {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.workspace__region + .workspace__region {
+  border-left: 1px solid var(--color-border-strong);
+}
+
+.workspace__region[data-region='chat'] {
+  overflow: hidden;
+}
+
+@media (min-width: 100rem) {
+  .workspace__regions {
+    grid-template-columns: minmax(0, 30rem) minmax(0, 1fr) minmax(0, 28rem);
+  }
+}
+
+/* Below the three-column width only the region chosen by the tabs is shown. */
+@media (max-width: 74.99rem) {
+  .workspace__regions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workspace__region {
+    display: none;
+    border-left: 0;
+  }
+
+  .workspace__regions[data-active-region='chat'] > [data-region='chat'],
+  .workspace__regions[data-active-region='execution'] > [data-region='execution'],
+  .workspace__regions[data-active-region='evidence'] > [data-region='evidence'] {
+    display: block;
+  }
+}

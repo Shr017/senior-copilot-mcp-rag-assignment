@@ -1,0 +1,83 @@
+/*
+ * Design tokens. Colours are written in OKLCH. Neutrals lean slightly toward
+ * the accent hue; the accent is reserved for primary actions and selection,
+ * and step states have their own small palette, each state with a strong
+ * colour for text and icons and a tint for backgrounds.
+ */
+
+:root {
+  /* Neutrals */
+  --color-canvas: oklch(0.965 0.006 215);
+  --color-surface: oklch(0.99 0.003 215);
+  --color-sunken: oklch(0.945 0.008 215);
+  --color-border: oklch(0.87 0.01 215);
+  --color-border-strong: oklch(0.6 0.018 215);
+  --color-text: oklch(0.25 0.018 215);
+  --color-text-muted: oklch(0.44 0.018 215);
+
+  /* Accent */
+  --color-accent: oklch(0.44 0.072 205);
+  --color-accent-strong: oklch(0.37 0.06 205);
+  --color-accent-tint: oklch(0.93 0.03 205);
+  --color-on-accent: oklch(0.985 0.005 205);
+
+  /* Step states */
+  --color-pending: oklch(0.44 0.018 215);
+  --color-pending-tint: oklch(0.93 0.008 215);
+  --color-running: oklch(0.42 0.13 258);
+  --color-running-tint: oklch(0.94 0.026 258);
+  --color-retrying: oklch(0.43 0.09 70);
+  --color-retrying-tint: oklch(0.94 0.055 88);
+  --color-completed: oklch(0.41 0.1 152);
+  --color-completed-tint: oklch(0.94 0.045 152);
+  --color-failed: oklch(0.44 0.16 27);
+  --color-failed-tint: oklch(0.94 0.03 27);
+  --color-skipped: oklch(0.44 0.03 285);
+  --color-skipped-tint: oklch(0.93 0.012 285);
+  --color-awaiting: oklch(0.42 0.14 318);
+  --color-awaiting-tint: oklch(0.94 0.035 318);
+  --color-rejected: oklch(0.4 0.1 10);
+  --color-rejected-tint: oklch(0.92 0.025 10);
+
+  /* Typography: a modular scale with a ratio of 1.25 */
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono:
+    ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  --text-sm: 0.8rem;
+  --text-base: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5625rem;
+  --leading-tight: 1.3;
+  --leading-normal: 1.55;
+  --measure: 70ch;
+
+  /* Spacing */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  /* Controls: taller on narrow screens, where they are touched, not clicked */
+  --control-height: 2.25rem;
+  --touch-target: 2.75rem;
+
+  /* Shape and motion */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --focus-ring: 2px solid var(--color-accent);
+  --transition-fast: 150ms cubic-bezier(0.25, 1, 0.5, 1);
+  --transition-slow: 250ms cubic-bezier(0.25, 1, 0.5, 1);
+
+  /* Stacking */
+  --layer-raised: 10;
+  --layer-banner: 20;
+}
+
+@media (max-width: 47.99rem) {
+  :root {
+    --control-height: var(--touch-target);
+  }
+}

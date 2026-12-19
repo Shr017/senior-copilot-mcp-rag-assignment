@@ -1,0 +1,21 @@
+.icon {
+  flex: none;
+  vertical-align: -0.15em;
+}
+
+.icon--spinning {
+  animation: icon-spin 1s linear infinite;
+  transform-origin: center;
+}
+
+@keyframes icon-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon--spinning {
+    animation: none;
+  }
+}
