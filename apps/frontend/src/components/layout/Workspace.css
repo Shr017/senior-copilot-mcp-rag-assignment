@@ -12,6 +12,8 @@
 }
 
 .workspace__region {
+  /* The containing block of what it scrolls; see .chat__scroll. */
+  position: relative;
   min-width: 0;
   min-height: 0;
   overflow-y: auto;

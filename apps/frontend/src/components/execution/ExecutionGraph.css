@@ -1,5 +1,6 @@
 .graph {
-  max-height: clamp(18rem, 50vh, 36rem);
+  /* As tall as the window allows once the run header above it is accounted for. */
+  max-height: clamp(18rem, calc(100vh - 21rem), 60rem);
   overflow: auto;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);

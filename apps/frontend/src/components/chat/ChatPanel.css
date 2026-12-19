@@ -5,6 +5,10 @@
 }
 
 .chat__scroll {
+  /* A scroll area is the containing block of what it scrolls. Otherwise the
+     absolutely positioned labels for screen readers inside it would count
+     towards the height of the page and make the whole page scroll. */
+  position: relative;
   padding: var(--space-5) var(--space-4);
   overflow-y: auto;
 }

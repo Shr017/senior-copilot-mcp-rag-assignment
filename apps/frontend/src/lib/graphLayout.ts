@@ -2,9 +2,9 @@
 // dependency depth: a step without dependencies has depth 0, and every other
 // step lies one column to the right of its deepest dependency.
 
-export const NODE_WIDTH = 192;
+export const NODE_WIDTH = 184;
 export const NODE_HEIGHT = 128;
-export const COLUMN_GAP = 32;
+export const COLUMN_GAP = 28;
 export const ROW_GAP = 12;
 export const PADDING = 12;
 
