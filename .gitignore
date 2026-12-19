@@ -33,3 +33,6 @@ data/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Generated coverage pages (the summary and coverage.xml are committed)
+docs/coverage/html/
