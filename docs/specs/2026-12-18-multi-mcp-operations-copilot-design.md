@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Approved for implementation |
+| Status | Implemented. Sections 4.4 and 4.6 were updated to match the implementation. |
 | Date | 2026-12-18 |
 | Author | Shravan Jois |
 | Use case | Multi-MCP Enterprise Operations Copilot |
@@ -264,14 +264,15 @@ Step
   arguments     literal values or bindings to earlier outputs
   query,filters for retrieval steps, may contain bindings
   for_each      optional binding to a list, with a maximum item count
+  fallback_query  retrieval steps: literal query used when a binding cannot be resolved
   depends_on    step identifiers
-  optional      when true, failure does not block dependants
   purpose       one sentence shown in the GUI
 ```
 
-A binding is `{"from": "s1", "path": "results[0].asset_id"}`. The path is a
-JMESPath expression, which gives selection, filtering and aggregation
-(`max_by(@, &score).alarm_id`) without executing code.
+A binding is written `{{s1: results[0].asset_id}}` inside a string value. The
+part after the colon is a JMESPath expression, which gives selection,
+filtering and aggregation (`max_by(items, &score).alarm_id`) without executing
+code.
 
 **Plan validator.** Rejects plans that reference unknown servers or tools,
 unknown steps, cycles, forward references, or literal arguments that violate
@@ -281,9 +282,10 @@ once their values are known.
 **Executor.** Runs steps whose dependencies are complete, concurrently up to a
 limit. For each step it resolves bindings, validates arguments, calls the
 registry or the retrieval service, and records start time, duration, attempts,
-trace identifier, outcome and output. When a required step fails, its
-dependants are skipped and the run continues with what remains. Each state
-change is published as an event.
+trace identifier, outcome and output. When a step fails, the steps that need
+its output are skipped and the run continues with what remains. A retrieval
+step with a fallback query still runs. Each state change is published as an
+event.
 
 **Evidence reconciler.** Assembles tool evidence (`T1`, `T2`, ...) and document
 evidence (`D1`, `D2`, ...) and checks them against each other: that documents
@@ -322,9 +324,10 @@ asset, the period) carry forward.
 | GET | `/api/config` | Non-secret runtime settings |
 | GET | `/health` | Liveness and dependency status |
 
-Run events: `run_started`, `plan_created`, `step_started`, `step_retrying`,
-`step_completed`, `step_failed`, `step_skipped`, `approval_required`,
-`answer_completed`, `run_completed`, `run_failed`.
+Run events: `run_started`, `plan_created`, `clarification_requested`,
+`step_started`, `step_retrying`, `step_completed`, `step_failed`,
+`step_skipped`, `approval_required`, `evidence_ready`, `answer_completed`,
+`run_completed`, `run_failed`.
 
 ### 4.5 Language model layer
 
@@ -342,7 +345,7 @@ interchangeable.
 
 ### 4.6 RAG
 
-**Corpus.** Thirteen synthetic documents in `rag/documents/`: operating
+**Corpus.** Fourteen synthetic documents in `rag/documents/`: operating
 procedures, a pump troubleshooting guide, the alarm philosophy, an operator
 response guideline, maintenance guides, a safety instruction, an escalation
 procedure, knowledge articles, an engineering standard, ticket resolution
@@ -360,8 +363,10 @@ one PDF.
 4. Scan each chunk for instruction-like text and record the findings.
 5. Embed and write to the vector index. Chunk text and metadata are stored as
    payload.
-6. Write a manifest of content hashes. A second run skips unchanged documents,
-   re-indexes changed ones and removes deleted ones.
+6. Store the content hash of the document with each chunk. A second run
+   compares the hashes in the index with the files on disk: it skips unchanged
+   documents, re-indexes changed ones and removes deleted ones. No separate
+   manifest file is kept.
 
 **Retrieval.**
 
