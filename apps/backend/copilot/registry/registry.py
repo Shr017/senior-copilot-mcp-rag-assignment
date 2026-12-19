@@ -36,8 +36,9 @@ from copilot.domain.run import StepError
 from copilot.domain.tools import ServerDescriptor, ToolDescriptor
 from copilot.registry.config import McpServerConfig
 from opskit.logging import get_logger
+from opskit.mcpkit.http import UNAUTHENTICATED_RPC_CODE
 from opskit.retry import Retryer, RetryPolicy, Sleep
-from opskit.timeutil import utc_now
+from opskit.timeutil import elapsed_ms, utc_now
 from opskit.tracing import TraceContext
 
 logger = get_logger(__name__)
@@ -57,12 +58,8 @@ PROTOCOL_ERROR = "PROTOCOL_ERROR"
 # (three attempts of ten seconds each plus back-off for the alarm API), so the
 # limit the copilot applies has to be longer than that whole sequence.
 DEFAULT_CALL_TIMEOUT_SECONDS = 45.0
-_MILLISECONDS = 1000.0
 _UNKNOWN_TOOL_PREFIX = "Unknown tool"
 _AUTH_STATUSES = frozenset({401, 403})
-# The JSON-RPC error code with which the MCP servers of this project answer a
-# request that carries no valid bearer token.
-_UNAUTHENTICATED_RPC_CODE = -32001
 _MAX_VALIDATION_DETAILS = 10
 
 
@@ -334,7 +331,7 @@ class ToolRegistry:
             if outcome.error is not None and outcome.error.code == SERVER_UNAVAILABLE:
                 self._mark_unavailable(server, outcome.error.message)
 
-        duration_ms = round((time.perf_counter() - started) * _MILLISECONDS, 2)
+        duration_ms = elapsed_ms(started)
         logger.info(
             "mcp_tool_call",
             mcp_server=server,
@@ -482,7 +479,7 @@ def classify_failure(failure: BaseException) -> StepError:
             )
     for leaf in leaves:
         if isinstance(leaf, MCPError):
-            if leaf.code == _UNAUTHENTICATED_RPC_CODE:
+            if leaf.code == UNAUTHENTICATED_RPC_CODE:
                 return StepError(
                     code=SERVER_AUTH_FAILED,
                     message="The MCP server rejected the copilot's credentials.",

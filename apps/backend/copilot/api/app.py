@@ -25,6 +25,7 @@ from copilot.registry.config import load_server_configs
 from copilot.retrieval.rag_setup import build_rag_retriever
 from copilot.settings import CopilotSettings
 from opskit.logging import get_logger
+from opskit.timeutil import elapsed_ms
 
 logger = get_logger(__name__)
 
@@ -34,8 +35,6 @@ type Receive = Callable[[], Awaitable[Message]]
 type Send = Callable[[Message], Awaitable[None]]
 type AsgiApp = Callable[[Scope, Receive, Send], Awaitable[None]]
 type ServicesFactory = Callable[[CopilotSettings], Awaitable[Services]]
-
-_MILLISECONDS = 1000.0
 
 
 class RequestLogMiddleware:
@@ -69,7 +68,7 @@ class RequestLogMiddleware:
                 method=scope["method"],
                 path=scope["path"],
                 status=status[0] if status else None,
-                duration_ms=round((time.perf_counter() - started) * _MILLISECONDS, 2),
+                duration_ms=elapsed_ms(started),
             )
 
 

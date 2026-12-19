@@ -1,11 +1,12 @@
 """Tests for the UTC time helpers."""
 
+import time
 from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 from pydantic import BaseModel
 
-from opskit.timeutil import UtcDatetime, parse_iso, to_iso, utc_now
+from opskit.timeutil import UtcDatetime, elapsed_ms, parse_iso, to_iso, utc_now
 
 
 def test_utc_now_is_timezone_aware_utc() -> None:
@@ -74,3 +75,11 @@ def test_utc_datetime_field_is_published_as_a_date_time() -> None:
         "title": "Start",
         "type": "string",
     }
+
+
+def test_elapsed_ms_is_the_time_since_a_reading_in_milliseconds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(time, "perf_counter", lambda: 12.345678)
+
+    assert elapsed_ms(12.0) == 345.68

@@ -19,10 +19,6 @@ type StepStatus = Literal[
 ]
 type RunStatus = Literal["completed", "partial", "clarification", "failed"]
 
-TERMINAL_STATUSES: frozenset[str] = frozenset(
-    {"completed", "failed", "skipped", "awaiting_approval", "rejected"}
-)
-
 
 class StepError(BaseModel):
     """Why a step failed."""

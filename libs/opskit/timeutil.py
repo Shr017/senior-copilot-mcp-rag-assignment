@@ -5,12 +5,16 @@ boundaries as ISO 8601 text with a ``Z`` suffix. These helpers are the only
 place where that convention is written down.
 """
 
+import time
 from datetime import UTC, datetime
 from typing import Annotated
 
 from pydantic import AfterValidator
 
 _ISO_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
+
+
+_MILLISECONDS_PER_SECOND = 1000.0
 
 
 def utc_now() -> datetime:
@@ -56,3 +60,8 @@ def parse_iso(text: str) -> datetime:
         ValueError: If ``text`` is not a valid ISO 8601 timestamp.
     """
     return as_utc(datetime.fromisoformat(text.strip()))
+
+
+def elapsed_ms(started: float) -> float:
+    """Return the milliseconds since ``started``, a ``time.perf_counter`` reading."""
+    return round((time.perf_counter() - started) * _MILLISECONDS_PER_SECOND, 2)

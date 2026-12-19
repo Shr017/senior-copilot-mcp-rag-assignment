@@ -4,11 +4,13 @@ The client is the only code that knows the API's paths, headers and error
 shape. Every call:
 
 * authenticates with the bearer token,
-* carries the trace headers ``trace_id``, ``x-client-id`` and
-  ``x-metadata-tag`` so the source system's logs can be joined to ours,
+* carries the trace headers ``trace_id`` and, when the caller set them,
+  ``x-client-id`` and ``x-metadata-tag``, so the source system's logs can be
+  joined to ours,
 * is bounded by a timeout,
 * is retried with backoff on timeouts, connection failures and 429, 502, 503
-  and 504 responses (all operations are read-only, so a retry is safe),
+  and 504 responses. No operation changes plant data, so a retry is safe; the
+  worst a repeated calculation request leaves behind is an unused calculation,
 * returns a typed model, or raises a specific ``AlarmApiError``.
 """
 
@@ -68,7 +70,7 @@ from connectors.alarm_api.response_models import (
 )
 from opskit.logging import get_logger
 from opskit.retry import Retryer, RetryPolicy, Sleep
-from opskit.timeutil import to_iso
+from opskit.timeutil import elapsed_ms, to_iso
 from opskit.tracing import TraceContext
 
 logger = get_logger(__name__)
@@ -79,7 +81,6 @@ METADATA_TAG_HEADER = "x-metadata-tag"
 
 DEFAULT_TIMEOUT_SECONDS = 10.0
 _MAX_ERROR_MESSAGE_LENGTH = 300
-_MILLISECONDS = 1000.0
 _UNAVAILABLE_STATUSES = frozenset({502, 503, 504})
 _VALIDATION_STATUSES = frozenset({400, 422})
 _AUTHENTICATION_STATUSES = frozenset({401, 403})
@@ -423,7 +424,7 @@ class AlarmApiClient:
             method=method,
             path=path,
             api_status_code=response.status_code,
-            duration_ms=round((time.perf_counter() - started) * _MILLISECONDS, 2),
+            duration_ms=elapsed_ms(started),
         )
         if response.status_code >= _FIRST_ERROR_STATUS:
             raise _error_for(response)

@@ -242,4 +242,3 @@ def test_settings_keep_secrets_out_of_their_representation() -> None:
     assert API_KEY not in repr(configured)
     assert "a-signing-key" not in repr(configured)
     assert configured.cors_origins() == ["http://localhost:5173", "http://127.0.0.1:5173"]
-    assert not configured.llm_enabled()

@@ -1,8 +1,11 @@
 """Configuration of the copilot backend.
 
-This is the only module of the backend that reads the environment. Everything
-else receives a ``CopilotSettings`` object, which keeps configuration explicit
-and makes every component constructible in a test.
+Settings are read from the environment here and nowhere else. Everything else
+receives a ``CopilotSettings`` object, which keeps configuration explicit and
+makes every component constructible in a test. The one other reader of the
+environment is the start-up code in ``copilot.api.app``, which hands it to the
+loader of the MCP server list so that ``${NAME}`` placeholders in that file,
+the server tokens, are filled in without the tokens being written to it.
 """
 
 from pathlib import Path
@@ -116,7 +119,3 @@ class CopilotSettings(BaseSettings):
     def cors_origins(self) -> list[str]:
         """Return the allowed browser origins as a list."""
         return [origin.strip() for origin in self.copilot_cors_origins.split(",") if origin.strip()]
-
-    def llm_enabled(self) -> bool:
-        """Return True when a language model provider is configured."""
-        return self.llm_provider != "offline"

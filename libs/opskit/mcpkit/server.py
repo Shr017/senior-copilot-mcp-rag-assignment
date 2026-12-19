@@ -36,12 +36,12 @@ from opskit.approval import (
 from opskit.errors import ErrorCode, ToolError
 from opskit.logging import get_logger
 from opskit.mcpkit.toolspec import ToolCall, ToolSpec
+from opskit.timeutil import elapsed_ms
 from opskit.tracing import TraceContext, bind_trace, new_trace_id
 
 logger = get_logger(__name__)
 
 _TRACE_META_KEYS = ("request_id", "conversation_id", "client_id", "metadata_tag")
-_MILLISECONDS = 1000.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,7 +173,7 @@ class McpToolServer:
         payload: dict[str, Any] | None = None,
         error: ToolError | None = None,
     ) -> types.CallToolResult:
-        duration_ms = round((time.perf_counter() - started) * _MILLISECONDS, 2)
+        duration_ms = elapsed_ms(started)
         outcome = "error" if error is not None else "ok"
         meta: dict[str, Any] = {
             "trace_id": call.trace.trace_id,

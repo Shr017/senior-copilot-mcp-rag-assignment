@@ -35,7 +35,7 @@ from copilot.registry.registry import ToolCallOutcome, ToolRegistry, validate_ar
 from copilot.retrieval.port import DocumentRetriever, RetrievalOutcome, RetrievalRequest
 from opskit.approval import APPROVAL_ARGUMENT
 from opskit.logging import get_logger
-from opskit.timeutil import utc_now
+from opskit.timeutil import elapsed_ms, utc_now
 from opskit.tracing import TraceContext
 
 logger = get_logger(__name__)
@@ -188,7 +188,7 @@ class _Execution:
                 await self._run_tool(step, run)
         finally:
             run.finished_at = self._executor.clock()
-            run.duration_ms = round((time.perf_counter() - started) * _MILLISECONDS, 2)
+            run.duration_ms = elapsed_ms(started)
         if run.status == "completed":
             self._outputs[step.id] = run.output
             await self._emit("step_completed", {"step": run.model_dump(mode="json")})

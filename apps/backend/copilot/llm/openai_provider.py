@@ -22,10 +22,9 @@ from copilot.llm.base import (
     LlmUnavailableError,
 )
 from opskit.logging import get_logger
+from opskit.timeutil import elapsed_ms
 
 logger = get_logger(__name__)
-
-_MILLISECONDS = 1000.0
 
 
 class OpenAiChatProvider:
@@ -92,7 +91,7 @@ class OpenAiChatProvider:
             raise LlmInvalidReplyError(
                 f"The language model call failed ({type(error).__name__})."
             ) from error
-        latency_ms = round((time.perf_counter() - started) * _MILLISECONDS, 2)
+        latency_ms = elapsed_ms(started)
         if not isinstance(completion, ChatCompletion):
             # A proxy or gateway in front of the model can answer 200 with a
             # body of its own, which the SDK hands back unparsed.

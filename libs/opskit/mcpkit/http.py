@@ -4,8 +4,11 @@ The MCP endpoint is served at ``/mcp`` behind bearer authentication. A
 ``/health`` route is left open so that container orchestration can probe the
 process without holding a credential.
 
-The transport runs stateless with JSON responses: each tool call is one HTTP
-request and one HTTP response. No session lives in server memory, so a
+The transport runs stateless with JSON responses: every protocol message is
+one HTTP request answered by one HTTP response. A client that connects for a
+single tool call therefore makes three requests: ``initialize``, the
+``initialized`` notification and ``tools/call``. No session lives in server
+memory, so a
 restarted server needs no reconnection and any replica can answer a read.
 Write tools are the exception to the second point: the record of spent
 approval tokens is kept by the server that verified them, so replicas of a
