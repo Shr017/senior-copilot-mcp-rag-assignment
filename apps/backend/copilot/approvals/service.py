@@ -95,7 +95,12 @@ class ApprovalService:
     async def request(
         self, *, run_id: str, conversation_id: str, step: PlanStep, arguments: dict[str, Any]
     ) -> ApprovalRequest:
-        """Record that ``step`` is waiting for a human decision."""
+        """Record that ``step`` is waiting for a human decision.
+
+        An ``approval`` value among the arguments is discarded. Only the token
+        this service signs after the decision may occupy that argument.
+        """
+        arguments = {key: value for key, value in arguments.items() if key != APPROVAL_ARGUMENT}
         now = self._clock()
         approval = ApprovalRequest(
             approval_id=f"{_APPROVAL_PREFIX}{uuid.uuid4().hex}",

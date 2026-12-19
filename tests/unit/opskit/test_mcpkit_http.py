@@ -73,7 +73,11 @@ def test_mcp_endpoint_rejects_missing_or_wrong_token(
 
     assert response.status_code == 401
     assert response.headers["www-authenticate"] == "Bearer"
-    assert response.json()["error"]["code"] == "UNAUTHENTICATED"
+    assert response.json() == {
+        "jsonrpc": "2.0",
+        "id": None,
+        "error": {"code": -32001, "message": "Unauthenticated: missing or invalid bearer token."},
+    }
 
 
 @pytest.mark.anyio

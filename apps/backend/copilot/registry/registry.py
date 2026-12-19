@@ -56,6 +56,9 @@ PROTOCOL_ERROR = "PROTOCOL_ERROR"
 _MILLISECONDS = 1000.0
 _UNKNOWN_TOOL_PREFIX = "Unknown tool"
 _AUTH_STATUSES = frozenset({401, 403})
+# The JSON-RPC error code with which the MCP servers of this project answer a
+# request that carries no valid bearer token.
+_UNAUTHENTICATED_RPC_CODE = -32001
 _MAX_VALIDATION_DETAILS = 10
 
 
@@ -428,6 +431,11 @@ def classify_failure(failure: BaseException) -> StepError:
             )
     for leaf in leaves:
         if isinstance(leaf, MCPError):
+            if leaf.code == _UNAUTHENTICATED_RPC_CODE:
+                return StepError(
+                    code=SERVER_AUTH_FAILED,
+                    message="The MCP server rejected the copilot's credentials.",
+                )
             if leaf.message.startswith(_UNKNOWN_TOOL_PREFIX):
                 return StepError(code=TOOL_NOT_FOUND, message=leaf.message)
             return StepError(code=PROTOCOL_ERROR, message=f"MCP error: {leaf.message}")

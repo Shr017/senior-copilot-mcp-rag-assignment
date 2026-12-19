@@ -157,6 +157,11 @@ class PlanValidator:
                 issue("for_each must be exactly one binding to a list")
             if step.max_items is not None and step.max_items > self._max_fan_out:
                 issue(f"max_items is {step.max_items}; the limit is {self._max_fan_out}")
+        if _APPROVAL_PROPERTY in step.arguments:
+            issue(
+                "the 'approval' argument is issued by the approval service after a person "
+                "approves the call; it must not appear in a plan"
+            )
         descriptor = self._registry.find_tool(step.server, step.tool)
         if descriptor is None:
             reason = self._registry.explain_missing(step.server, step.tool)

@@ -54,6 +54,11 @@ class StepRun(BaseModel):
         default=None, description="Calls made from the server to its source system."
     )
     upstream_status: int | None = None
+    upstream_trace_id: str | None = Field(
+        default=None,
+        description="Trace identifier echoed by the source system, which shows that the "
+        "trace reached it.",
+    )
     started_at: datetime | None = None
     finished_at: datetime | None = None
     duration_ms: float | None = None

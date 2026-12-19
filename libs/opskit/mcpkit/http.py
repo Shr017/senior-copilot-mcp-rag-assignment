@@ -24,6 +24,8 @@ logger = get_logger(__name__)
 
 MCP_PATH = "/mcp"
 HEALTH_PATH = "/health"
+# JSON-RPC reserves -32000 to -32099 for errors defined by the server.
+UNAUTHENTICATED_RPC_CODE = -32001
 _BEARER_PREFIX = "Bearer "
 
 type Scope = MutableMapping[str, Any]
@@ -57,8 +59,17 @@ class BearerAuthMiddleware:
             await self._app(scope, receive, send)
             return
         logger.warning("mcp_request_unauthenticated", path=scope["path"])
+        # The body is a JSON-RPC error so that an MCP client reports the real
+        # reason instead of a generic "server returned an error response".
         response = JSONResponse(
-            {"error": {"code": "UNAUTHENTICATED", "message": "Missing or invalid bearer token."}},
+            {
+                "jsonrpc": "2.0",
+                "id": None,
+                "error": {
+                    "code": UNAUTHENTICATED_RPC_CODE,
+                    "message": "Unauthenticated: missing or invalid bearer token.",
+                },
+            },
             status_code=401,
             headers={"WWW-Authenticate": "Bearer"},
         )

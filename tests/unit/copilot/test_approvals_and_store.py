@@ -102,6 +102,20 @@ async def test_request_is_stored_with_an_expiry(
 
 
 @pytest.mark.anyio
+async def test_request_discards_an_approval_value_among_the_arguments(
+    service: ApprovalService,
+) -> None:
+    approval = await service.request(
+        run_id="run-1",
+        conversation_id="conv-1",
+        step=STEP,
+        arguments={**ARGUMENTS, "approval": "forged-token"},
+    )
+
+    assert approval.arguments == ARGUMENTS
+
+
+@pytest.mark.anyio
 async def test_approval_executes_the_write_and_updates_the_stored_trace(
     service: ApprovalService, store: CopilotStore, script: Script
 ) -> None:

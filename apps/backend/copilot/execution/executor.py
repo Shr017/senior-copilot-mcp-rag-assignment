@@ -417,6 +417,8 @@ class _Execution:
         upstream_status = outcome.server_meta.get("upstream_status")
         run.upstream_attempts = upstream_attempts if isinstance(upstream_attempts, int) else None
         run.upstream_status = upstream_status if isinstance(upstream_status, int) else None
+        echoed = outcome.server_meta.get("upstream_trace_id")
+        run.upstream_trace_id = echoed if isinstance(echoed, str) else None
         if outcome.ok:
             run.output = outcome.output
             run.status = "completed"
