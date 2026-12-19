@@ -1,13 +1,13 @@
 {
-  "run_id": "run-b31c7c8f7b3d4b248d3bd99c6ebbbbc9",
-  "conversation_id": "conv-9a223eaaadfa4cf08ab367b8adac3f2d",
-  "request_id": "req-28081bbb8ab746d2bad18a027511fa51",
-  "trace_id": "trace-59b87fdb8db945b2979619c97f514684",
+  "run_id": "run-6dda57bfdd994639aa6ed38564ea8202",
+  "conversation_id": "conv-c726ca5a0cdd4d608754705deb07367c",
+  "request_id": "req-4fc9325a7edc494cb55e75558693f898",
+  "trace_id": "trace-31d955609dab43a88df2fc938cc0eb36",
   "message": "Investigate recurring high-severity alarms for Boiler Feed Pump 101 over the last 90 days, identify likely contributing factors, retrieve the relevant operating procedure, and provide recommended actions with source evidence.",
   "mode": "offline",
   "status": "completed",
-  "created_at": "2026-12-19T03:06:28.701173Z",
-  "duration_ms": 1753.12,
+  "created_at": "2026-12-19T04:21:09.107490Z",
+  "duration_ms": 787.95,
   "plan": {
     "intent": "investigate_alarms",
     "goal": "Investigate recurring high-severity alarms for Boiler Feed Pump 101 over the last 90 days, identify likely contributing factors, retrieve the relevant operating procedure, and provide recommended actions with source evidence.",
@@ -294,11 +294,11 @@
       "attempts": 1,
       "upstream_attempts": 1,
       "upstream_status": 200,
-      "upstream_trace_id": "trace-59b87fdb8db945b2979619c97f514684",
-      "started_at": "2026-12-19T03:06:29.010597Z",
-      "finished_at": "2026-12-19T03:06:29.192753Z",
-      "duration_ms": 181.7,
-      "trace_id": "trace-59b87fdb8db945b2979619c97f514684",
+      "upstream_trace_id": "trace-31d955609dab43a88df2fc938cc0eb36",
+      "started_at": "2026-12-19T04:21:09.221022Z",
+      "finished_at": "2026-12-19T04:21:09.351335Z",
+      "duration_ms": 129.66,
+      "trace_id": "trace-31d955609dab43a88df2fc938cc0eb36",
       "evidence_id": "T1",
       "skip_reason": null,
       "approval_id": null
@@ -449,11 +449,11 @@
       "attempts": 1,
       "upstream_attempts": 1,
       "upstream_status": 200,
-      "upstream_trace_id": "trace-59b87fdb8db945b2979619c97f514684",
-      "started_at": "2026-12-19T03:06:29.193778Z",
-      "finished_at": "2026-12-19T03:06:29.769878Z",
-      "duration_ms": 576.7,
-      "trace_id": "trace-59b87fdb8db945b2979619c97f514684",
+      "upstream_trace_id": "trace-31d955609dab43a88df2fc938cc0eb36",
+      "started_at": "2026-12-19T04:21:09.352335Z",
+      "finished_at": "2026-12-19T04:21:09.539883Z",
+      "duration_ms": 188.28,
+      "trace_id": "trace-31d955609dab43a88df2fc938cc0eb36",
       "evidence_id": "T2",
       "skip_reason": null,
       "approval_id": null
@@ -554,11 +554,11 @@
       "attempts": 1,
       "upstream_attempts": 1,
       "upstream_status": 200,
-      "upstream_trace_id": "trace-59b87fdb8db945b2979619c97f514684",
-      "started_at": "2026-12-19T03:06:29.193778Z",
-      "finished_at": "2026-12-19T03:06:30.221879Z",
-      "duration_ms": 1030.77,
-      "trace_id": "trace-59b87fdb8db945b2979619c97f514684",
+      "upstream_trace_id": "trace-31d955609dab43a88df2fc938cc0eb36",
+      "started_at": "2026-12-19T04:21:09.352335Z",
+      "finished_at": "2026-12-19T04:21:09.571577Z",
+      "duration_ms": 226.96,
+      "trace_id": "trace-31d955609dab43a88df2fc938cc0eb36",
       "evidence_id": "T3",
       "skip_reason": null,
       "approval_id": null
@@ -703,11 +703,11 @@
       "attempts": 1,
       "upstream_attempts": 1,
       "upstream_status": 200,
-      "upstream_trace_id": "trace-59b87fdb8db945b2979619c97f514684",
-      "started_at": "2026-12-19T03:06:29.194800Z",
-      "finished_at": "2026-12-19T03:06:30.218302Z",
-      "duration_ms": 1024.7,
-      "trace_id": "trace-59b87fdb8db945b2979619c97f514684",
+      "upstream_trace_id": "trace-31d955609dab43a88df2fc938cc0eb36",
+      "started_at": "2026-12-19T04:21:09.352335Z",
+      "finished_at": "2026-12-19T04:21:09.676042Z",
+      "duration_ms": 323.87,
+      "trace_id": "trace-31d955609dab43a88df2fc938cc0eb36",
       "evidence_id": "T4",
       "skip_reason": null,
       "approval_id": null
@@ -846,11 +846,11 @@
       "attempts": 1,
       "upstream_attempts": 1,
       "upstream_status": 200,
-      "upstream_trace_id": "trace-59b87fdb8db945b2979619c97f514684",
-      "started_at": "2026-12-19T03:06:29.194800Z",
-      "finished_at": "2026-12-19T03:06:30.221879Z",
-      "duration_ms": 1030.67,
-      "trace_id": "trace-59b87fdb8db945b2979619c97f514684",
+      "upstream_trace_id": "trace-31d955609dab43a88df2fc938cc0eb36",
+      "started_at": "2026-12-19T04:21:09.352335Z",
+      "finished_at": "2026-12-19T04:21:09.675041Z",
+      "duration_ms": 323.44,
+      "trace_id": "trace-31d955609dab43a88df2fc938cc0eb36",
       "evidence_id": "T5",
       "skip_reason": null,
       "approval_id": null
@@ -915,11 +915,11 @@
       "attempts": 1,
       "upstream_attempts": 1,
       "upstream_status": 200,
-      "upstream_trace_id": "trace-59b87fdb8db945b2979619c97f514684",
-      "started_at": "2026-12-19T03:06:29.771892Z",
-      "finished_at": "2026-12-19T03:06:30.339608Z",
-      "duration_ms": 566.82,
-      "trace_id": "trace-59b87fdb8db945b2979619c97f514684",
+      "upstream_trace_id": "trace-31d955609dab43a88df2fc938cc0eb36",
+      "started_at": "2026-12-19T04:21:09.540893Z",
+      "finished_at": "2026-12-19T04:21:09.760487Z",
+      "duration_ms": 219.65,
+      "trace_id": "trace-31d955609dab43a88df2fc938cc0eb36",
       "evidence_id": "T6",
       "skip_reason": null,
       "approval_id": null
@@ -1078,10 +1078,10 @@
       "upstream_attempts": 1,
       "upstream_status": null,
       "upstream_trace_id": null,
-      "started_at": "2026-12-19T03:06:30.219969Z",
-      "finished_at": "2026-12-19T03:06:30.337558Z",
-      "duration_ms": 118.16,
-      "trace_id": "trace-59b87fdb8db945b2979619c97f514684",
+      "started_at": "2026-12-19T04:21:09.571577Z",
+      "finished_at": "2026-12-19T04:21:09.677042Z",
+      "duration_ms": 97.75,
+      "trace_id": "trace-31d955609dab43a88df2fc938cc0eb36",
       "evidence_id": "T7",
       "skip_reason": null,
       "approval_id": null
@@ -1178,11 +1178,11 @@
       "attempts": 1,
       "upstream_attempts": 1,
       "upstream_status": 200,
-      "upstream_trace_id": "trace-59b87fdb8db945b2979619c97f514684",
-      "started_at": "2026-12-19T03:06:30.339608Z",
-      "finished_at": "2026-12-19T03:06:30.444730Z",
-      "duration_ms": 110.02,
-      "trace_id": "trace-59b87fdb8db945b2979619c97f514684",
+      "upstream_trace_id": "trace-31d955609dab43a88df2fc938cc0eb36",
+      "started_at": "2026-12-19T04:21:09.761486Z",
+      "finished_at": "2026-12-19T04:21:09.893020Z",
+      "duration_ms": 131.08,
+      "trace_id": "trace-31d955609dab43a88df2fc938cc0eb36",
       "evidence_id": "T8",
       "skip_reason": null,
       "approval_id": null
@@ -1278,10 +1278,10 @@
       "upstream_attempts": null,
       "upstream_status": null,
       "upstream_trace_id": null,
-      "started_at": "2026-12-19T03:06:30.339608Z",
-      "finished_at": "2026-12-19T03:06:30.364465Z",
-      "duration_ms": 24.15,
-      "trace_id": "trace-59b87fdb8db945b2979619c97f514684",
+      "started_at": "2026-12-19T04:21:09.761486Z",
+      "finished_at": "2026-12-19T04:21:09.830146Z",
+      "duration_ms": 69.34,
+      "trace_id": "trace-31d955609dab43a88df2fc938cc0eb36",
       "evidence_id": null,
       "skip_reason": null,
       "approval_id": null
@@ -1317,7 +1317,7 @@
           "total": 1,
           "limit": 5
         },
-        "trace_id": "trace-59b87fdb8db945b2979619c97f514684"
+        "trace_id": "trace-31d955609dab43a88df2fc938cc0eb36"
       },
       {
         "id": "T2",
@@ -1457,7 +1457,7 @@
           ],
           "maintenance_strategy": "Condition-based maintenance: monthly vibration survey, quarterly oil analysis, suction strainer cleaning every 60 days, overhaul on condition."
         },
-        "trace_id": "trace-59b87fdb8db945b2979619c97f514684"
+        "trace_id": "trace-31d955609dab43a88df2fc938cc0eb36"
       },
       {
         "id": "T3",
@@ -1547,7 +1547,7 @@
             }
           ]
         },
-        "trace_id": "trace-59b87fdb8db945b2979619c97f514684"
+        "trace_id": "trace-31d955609dab43a88df2fc938cc0eb36"
       },
       {
         "id": "T4",
@@ -1681,7 +1681,7 @@
             }
           }
         },
-        "trace_id": "trace-59b87fdb8db945b2979619c97f514684"
+        "trace_id": "trace-31d955609dab43a88df2fc938cc0eb36"
       },
       {
         "id": "T5",
@@ -1809,7 +1809,7 @@
             }
           ]
         },
-        "trace_id": "trace-59b87fdb8db945b2979619c97f514684"
+        "trace_id": "trace-31d955609dab43a88df2fc938cc0eb36"
       },
       {
         "id": "T6",
@@ -1863,7 +1863,7 @@
           "pages_fetched": 1,
           "has_more": true
         },
-        "trace_id": "trace-59b87fdb8db945b2979619c97f514684"
+        "trace_id": "trace-31d955609dab43a88df2fc938cc0eb36"
       },
       {
         "id": "T7",
@@ -2010,7 +2010,7 @@
             "overdue_preventive_tasks": 1
           }
         },
-        "trace_id": "trace-59b87fdb8db945b2979619c97f514684"
+        "trace_id": "trace-31d955609dab43a88df2fc938cc0eb36"
       },
       {
         "id": "T8",
@@ -2096,7 +2096,7 @@
             "most_common_co_alarm": "High Vibration"
           }
         },
-        "trace_id": "trace-59b87fdb8db945b2979619c97f514684"
+        "trace_id": "trace-31d955609dab43a88df2fc938cc0eb36"
       }
     ],
     "documents": [
@@ -2119,8 +2119,8 @@
         "citation": "TSG-PUMP-002 rev B, section \"2 How pump alarms are linked\" (tsg-pump-002.md, lines 26-42)",
         "text": "Pump alarms seldom come alone. A restriction on the suction side lowers the suction\npressure. When the pressure at the impeller eye falls below the vapour pressure of the\nliquid, vapour bubbles form and collapse inside the pump. This is cavitation. Cavitation\nshakes the rotor, so vibration rises within minutes. The vibration loads the bearings, so\nbearing temperature rises some tens of minutes later. Long exposure damages the mechanical\nseal, which then leaks.\n\nThe usual chain on a boiler feed pump is therefore:\n\n1. Low Suction Pressure\n2. Low Discharge Flow\n3. High Vibration, typically 2 to 10 minutes after the suction pressure alarm\n4. High Bearing Temperature, typically 10 to 30 minutes after the vibration alarm\n5. Seal Leak Detected, after repeated events\n\nTreat the first alarm in the chain as the problem and the later alarms as consequences.\nReplacing a bearing does not cure a pump that is short of suction head.",
         "fused_score": 0.03278688524590164,
-        "dense_score": 0.7959843328125945,
-        "lexical_score": 15.830712565918152,
+        "dense_score": 0.7959843328125942,
+        "lexical_score": 15.830712565918153,
         "quarantined": false,
         "injection_findings": []
       },
@@ -2144,7 +2144,7 @@
         "text": "- Adding lubricating oil in response to High Bearing Temperature. The bearing is hot\n  because of vibration, not because of a low oil level.\n- Balancing the rotor. The vibration is hydraulic and disappears when the suction head is\n  restored.\n- Waiting for the alarm to clear. Revision B of SOP-BFP-001 allowed 30 minutes of\n  continued running with low suction pressure and a strainer limit of 0.8 bar. Both were\n  withdrawn in revision C after seal damage in 2025. Follow revision C: the limit is\n  0.5 bar, and a High Vibration alarm within 10 minutes means change over at once.",
         "fused_score": 0.031754032258064516,
         "dense_score": 0.7814015319293119,
-        "lexical_score": 13.872341173844076,
+        "lexical_score": 13.872341173844077,
         "quarantined": false,
         "injection_findings": []
       },
@@ -2167,7 +2167,7 @@
         "citation": "TSG-PUMP-002 rev B, section \"5 High bearing temperature\" (tsg-pump-002.md, lines 94-101)",
         "text": "For the boiler feed pumps the alarm is 85 C and the trip is 95 C.\n\n- Follows a vibration alarm by 10 to 30 minutes: consequence of the vibration. Cure the\n  cause of the vibration.\n- Rises slowly over days with normal vibration: degraded or contaminated lubricating oil,\n  or a low oil level.\n- Rises after a bearing change: too much grease, wrong clearance or a blocked cooler.\n- One bearing only, with high axial vibration: thrust overload from a worn balance device.",
         "fused_score": 0.030776515151515152,
-        "dense_score": 0.7741882079284279,
+        "dense_score": 0.7741882079284278,
         "lexical_score": 12.802310527684941,
         "quarantined": false,
         "injection_findings": []
@@ -2191,7 +2191,7 @@
         "citation": "TRN-011 rev A, section \"3 Ticket OPS-1203: BFP-101 High Bearing Temperature after vibration\" (trn-011.txt, lines 41-57)",
         "text": "Asset:      Boiler Feed Pump 101 (BFP-101), NorthPlant, Unit 1\nOpened:     2026-02-11\nClosed:     2026-03-02\nSeverity:   high\n\nSymptom. High Bearing Temperature at 87 C on the drive end bearing, 20 minutes after a\nHigh Vibration alarm. The operator topped up the oil and the alarm returned next day.\n\nFinding. Oil level and oil analysis were normal. The temperature rise followed every\ncavitation event recorded under ticket OPS-1187. The bearing was inspected and showed\nlight wiping of the white metal.\n\nResolution. The bearing was replaced during the strainer outage. No further bearing\ntemperature alarm occurred once the suction strainer was clean.\n\nLesson. A bearing temperature alarm that follows a vibration alarm is a consequence, not a\nlubrication fault. Adding oil does not help. Link such tickets to the suction side ticket.",
         "fused_score": 0.030090497737556562,
-        "dense_score": 0.768120166041562,
+        "dense_score": 0.7681201660415617,
         "lexical_score": 11.521688581818529,
         "quarantined": false,
         "injection_findings": []
@@ -2217,7 +2217,7 @@
         "text": "If a High Vibration alarm follows a Low Suction Pressure alarm within 10 minutes, treat\nthe pump as cavitating and change over to BFP-102 at once. Continued running with low\nsuction pressure is not permitted. The 30 minute allowance in revision B of this procedure\nis withdrawn.",
         "fused_score": 0.029877369007803793,
         "dense_score": 0.7624185163128898,
-        "lexical_score": 13.302074730315157,
+        "lexical_score": 13.302074730315155,
         "quarantined": false,
         "injection_findings": []
       },
@@ -2241,7 +2241,7 @@
         "text": "The alarms arrive in a recognisable order:\n\n1. Low Suction Pressure, severity high, at 3.0 bar g.\n2. Low Discharge Flow, severity medium, often in the same hour.\n3. High Vibration, severity critical, 2 to 10 minutes after a Low Suction Pressure alarm.\n4. High Bearing Temperature, severity high, 10 to 30 minutes after the High Vibration\n   alarm.\n\nThe Low Suction Pressure count rises week on week as the strainer fouls. Early in a\nfouling cycle the alarm appears only at peak boiler load. Later it appears at normal\nload and High Vibration starts to follow it. A rising count over the last 30 days is the\nclearest early sign.",
         "fused_score": 0.02976190476190476,
         "dense_score": 0.7581386835532071,
-        "lexical_score": 14.272183479643155,
+        "lexical_score": 14.272183479643154,
         "quarantined": false,
         "injection_findings": []
       }
@@ -2400,6 +2400,13 @@
     ],
     "recommended_actions": [
       {
+        "text": "SOP-BFP-001 rev C, 4.2 Low Suction Pressure: If a High Vibration alarm follows a Low Suction Pressure alarm within 10 minutes, treat the pump as cavitating and change over to BFP-102 at once. Continued running with low suction pressure is not permitted.",
+        "citations": [
+          "D5"
+        ],
+        "supported": true
+      },
+      {
         "text": "TSG-PUMP-002 rev B, 2 How pump alarms are linked: High Vibration, typically 2 to 10 minutes after the suction pressure alarm. High Bearing Temperature, typically 10 to 30 minutes after the vibration alarm.",
         "citations": [
           "D1"
@@ -2417,13 +2424,6 @@
         "text": "TSG-PUMP-002 rev B, 5 High bearing temperature: Rises slowly over days with normal vibration: degraded or contaminated lubricating oil, or a low oil level. One bearing only, with high axial vibration: thrust overload from a worn balance device.",
         "citations": [
           "D3"
-        ],
-        "supported": true
-      },
-      {
-        "text": "TRN-011 rev A, 3 Ticket OPS-1203: BFP-101 High Bearing Temperature after vibration: Asset:      Boiler Feed Pump 101 (BFP-101), NorthPlant, Unit 1 Opened:     2026-02-11 Closed:     2026-03-02 Severity:   high. High Bearing Temperature at 87 C on the drive end bearing, 20 minutes after a High Vibration alarm.",
-        "citations": [
-          "D4"
         ],
         "supported": true
       },
@@ -2472,6 +2472,15 @@
     ],
     "evidence_influence": [
       {
+        "text": "SOP-BFP-001 rev C, section \"4.2 Low Suction Pressure\" (sop-bfp-001-rev-c.md, lines 84-87) was retrieved because the tool results point to Low Suction Pressure, High Vibration, Boiler Feed Pump 101. Its guidance is the basis of the recommended action that cites it.",
+        "citations": [
+          "D5",
+          "T3",
+          "T1"
+        ],
+        "supported": true
+      },
+      {
         "text": "TSG-PUMP-002 rev B, section \"2 How pump alarms are linked\" (tsg-pump-002.md, lines 26-42) was retrieved because the tool results point to Low Suction Pressure, High Bearing Temperature, High Vibration. Its guidance is the basis of the recommended action that cites it.",
         "citations": [
           "D1",
@@ -2491,15 +2500,6 @@
         "text": "TSG-PUMP-002 rev B, section \"5 High bearing temperature\" (tsg-pump-002.md, lines 94-101) was retrieved because the tool results point to High Bearing Temperature, High Vibration, Boiler Feed Pump 101. Its guidance is the basis of the recommended action that cites it.",
         "citations": [
           "D3",
-          "T3",
-          "T1"
-        ],
-        "supported": true
-      },
-      {
-        "text": "TRN-011 rev A, section \"3 Ticket OPS-1203: BFP-101 High Bearing Temperature after vibration\" (trn-011.txt, lines 41-57) was retrieved because the tool results point to High Bearing Temperature, High Vibration, Boiler Feed Pump 101. Its guidance is the basis of the recommended action that cites it.",
-        "citations": [
-          "D4",
           "T3",
           "T1"
         ],

@@ -469,6 +469,49 @@ async def test_superseded_documents_inform_conflicts_but_not_actions() -> None:
 
 
 @pytest.mark.anyio
+async def test_procedures_are_quoted_before_explanatory_documents() -> None:
+    bundle = full_bundle()
+    bundle.documents = [
+        document(
+            1,
+            "TSG-PUMP-002",
+            "Cavitation causes vibration and noise.",
+            doc_type="troubleshooting_guide",
+        ),
+        document(
+            2,
+            "KBA-007",
+            "The strainer was fouled in an earlier case.",
+            doc_type="knowledge_article",
+        ),
+        document(3, "SOP-BFP-001", REV_C_TEXT),
+        document(
+            4,
+            "TSG-PUMP-002",
+            "Check the bearing lubrication.",
+            doc_type="troubleshooting_guide",
+            chunk_id="t2",
+        ),
+        document(
+            5,
+            "TSG-PUMP-002",
+            "Check the coupling alignment.",
+            doc_type="troubleshooting_guide",
+            chunk_id="t3",
+        ),
+    ]
+
+    answer = await TemplateSynthesizer().synthesize(request_for(bundle))
+
+    quoted = [
+        action.citations[0]
+        for action in answer.recommended_actions
+        if action.citations[0][0] == "D"
+    ]
+    assert quoted == ["D3", "D1", "D2", "D4"]
+
+
+@pytest.mark.anyio
 async def test_template_answer_degrades_when_sources_are_missing() -> None:
     bundle = EvidenceBundle(
         tools=[tool_evidence(1, "search_assets", SEARCH_OUTPUT)],
