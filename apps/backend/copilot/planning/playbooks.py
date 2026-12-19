@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from copilot.domain.plan import PlanStep
+from copilot.planning.bindings import as_literal
 from copilot.planning.entities import Entities
 from opskit.timeutil import to_iso
 
@@ -437,7 +438,7 @@ def knowledge(message: str) -> list[PlanStep]:
             id="documents",
             kind="retrieval",
             purpose="Search the procedures and guidelines",
-            query=message.strip(),
+            query=as_literal(message.strip()),
             top_k=_RETRIEVAL_TOP_K,
         )
     ]

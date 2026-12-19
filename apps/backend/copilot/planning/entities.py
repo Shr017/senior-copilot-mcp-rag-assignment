@@ -13,6 +13,8 @@ from datetime import datetime, timedelta
 from opskit.timeutil import parse_iso
 
 DEFAULT_WINDOW_DAYS = 30
+# Ten years: far beyond any alarm history, and safely within date arithmetic.
+MAX_WINDOW_DAYS = 3650
 
 _DAYS_PER_UNIT = {"hour": 1 / 24, "day": 1, "week": 7, "month": 30, "quarter": 90, "year": 365}
 _RELATIVE_COUNT = re.compile(
@@ -104,24 +106,39 @@ def extract_entities(message: str, now: datetime) -> Entities:
 
 
 def extract_window(message: str, now: datetime) -> TimeWindow:
-    """Resolve the period named in ``message`` to absolute times."""
+    """Resolve the period named in ``message`` to absolute times.
+
+    A period that cannot be resolved, such as a date that does not exist, is
+    ignored and the next way of naming a period is tried. A relative period
+    is limited to ``MAX_WINDOW_DAYS``.
+    """
     between = _BETWEEN.search(message)
     if between is not None:
-        start, end = parse_iso(between.group(1)), parse_iso(between.group(2))
-        if start < end:
+        start, end = _parse_date(between.group(1)), _parse_date(between.group(2))
+        if start is not None and end is not None and start < end:
             return TimeWindow(start, end, explicit=True)
     since = _SINCE.search(message)
-    if since is not None and parse_iso(since.group(1)) < now:
-        return TimeWindow(parse_iso(since.group(1)), now, explicit=True)
+    if since is not None:
+        start = _parse_date(since.group(1))
+        if start is not None and start < now:
+            return TimeWindow(start, now, explicit=True)
     counted = _RELATIVE_COUNT.search(message)
     if counted is not None:
         days = int(counted.group(1)) * _DAYS_PER_UNIT[counted.group(2).lower()]
-        return TimeWindow(now - timedelta(days=days), now, explicit=True)
+        return TimeWindow(now - timedelta(days=min(days, MAX_WINDOW_DAYS)), now, explicit=True)
     single = _RELATIVE_SINGLE.search(message)
     if single is not None:
         days = _DAYS_PER_UNIT[single.group(1).lower()]
         return TimeWindow(now - timedelta(days=days), now, explicit=True)
     return TimeWindow(now - timedelta(days=DEFAULT_WINDOW_DAYS), now, explicit=False)
+
+
+def _parse_date(text: str) -> datetime | None:
+    """Return the moment ``text`` names, or None when no such date exists."""
+    try:
+        return parse_iso(text)
+    except ValueError:
+        return None
 
 
 def extract_asset_query(message: str) -> str | None:

@@ -365,6 +365,64 @@ async def test_unmatched_question_is_searched_for_in_the_documents(
 
 
 @pytest.mark.anyio
+async def test_a_long_request_is_planned_with_a_shortened_goal(planner: RuleBasedPlanner) -> None:
+    request = ACCEPTANCE + " Also consider the following background." + " More detail." * 200
+
+    plan = await planner.plan(context(request))
+
+    assert isinstance(plan, Plan)
+    assert plan.intent == "investigate_alarms"
+    assert len(plan.goal) == 500
+    assert plan.goal.endswith("...")
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "period",
+    [
+        "between 2026-02-30 and 2026-03-15",
+        "since 2026-13-01",
+        "over the last 3000 years",
+        "over the last 99999999999 days",
+    ],
+)
+async def test_a_period_that_cannot_be_resolved_does_not_stop_planning(
+    planner: RuleBasedPlanner, period: str
+) -> None:
+    plan = await planner.plan(context(f"Investigate alarms for Boiler Feed Pump 101 {period}"))
+
+    assert isinstance(plan, Plan)
+    assert plan.time_range is not None
+    assert plan.time_range.start_time < plan.time_range.end_time
+
+
+@pytest.mark.anyio
+async def test_binding_syntax_typed_by_the_user_is_searched_for_as_text(
+    planner: RuleBasedPlanner,
+) -> None:
+    plan = await planner.plan(
+        context("What does the procedure say about {{asset: results[0].tag}} and {{{{x}}}}?")
+    )
+
+    assert isinstance(plan, Plan)
+    [step] = plan.steps
+    assert step.kind == "retrieval"
+    assert step.query == "What does the procedure say about {asset: results[0].tag} and {x}?"
+
+
+@pytest.mark.anyio
+async def test_a_plan_the_validator_rejects_becomes_a_clarification(tmp_path: Path) -> None:
+    registry = make_registry(tmp_path)
+    await registry.refresh()
+    too_strict = PlanValidator(registry, max_steps=2, max_fan_out=8)
+
+    outcome = await RuleBasedPlanner(too_strict, max_fan_out=8).plan(context(ACCEPTANCE))
+
+    assert isinstance(outcome, Clarification)
+    assert "could not turn that request into a valid plan" in outcome.question
+
+
+@pytest.mark.anyio
 async def test_bare_asset_name_is_treated_as_an_investigation(planner: RuleBasedPlanner) -> None:
     plan = await planner.plan(context("Crude Charge Pump 510"))
 

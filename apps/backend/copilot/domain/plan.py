@@ -17,6 +17,9 @@ STEP_ID_PATTERN = r"^[a-z][a-z0-9_]{0,31}$"
 ITEM_SCOPE = "item"
 
 
+GOAL_MAX_LENGTH = 500
+
+
 class PlanTimeRange(BaseModel):
     """The absolute period a plan analyses."""
 
@@ -76,7 +79,7 @@ class Plan(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     intent: str = Field(min_length=1, max_length=80, description="Short label of the request.")
-    goal: str = Field(min_length=1, max_length=500, description="The request restated.")
+    goal: str = Field(min_length=1, max_length=GOAL_MAX_LENGTH, description="The request restated.")
     planner: PlannerName = "rule-based"
     steps: list[PlanStep] = Field(default_factory=list)
     assumptions: list[str] = Field(

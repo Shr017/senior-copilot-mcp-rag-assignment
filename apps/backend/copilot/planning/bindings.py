@@ -28,6 +28,8 @@ import jmespath
 from jmespath.exceptions import JMESPathError
 
 _BINDING = re.compile(r"\{\{\s*([A-Za-z][A-Za-z0-9_]*)\s*:\s*(.+?)\s*\}\}", re.DOTALL)
+_OPENING_BRACES = re.compile(r"\{{2,}")
+_CLOSING_BRACES = re.compile(r"\}{2,}")
 _LIST_SEPARATOR = ", "
 
 
@@ -59,6 +61,16 @@ def find_invalid_expressions(value: Any) -> list[str]:
 
     _walk_strings(value, check)
     return problems
+
+
+def as_literal(text: str) -> str:
+    """Return ``text`` so that no part of it can be read as a binding.
+
+    Text typed by a person goes into a plan as data. Doubled braces in it are
+    reduced to single ones, so it is searched for as written and never
+    resolved against the results of other steps.
+    """
+    return _CLOSING_BRACES.sub("}", _OPENING_BRACES.sub("{", text))
 
 
 def has_bindings(value: Any) -> bool:

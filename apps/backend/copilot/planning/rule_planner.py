@@ -11,15 +11,18 @@ names no asset continues with the asset of the previous turn.
 
 from typing import Any
 
-from copilot.domain.plan import Plan, PlanStep, PlanTimeRange
+from copilot.domain.plan import GOAL_MAX_LENGTH, Plan, PlanStep, PlanTimeRange
 from copilot.domain.record import ConversationContext, RunRecord
 from copilot.planning import playbooks
 from copilot.planning.base import Clarification, PlanningContext, PlanningOutcome, Recall
 from copilot.planning.entities import Entities, extract_entities
 from copilot.planning.intents import Classification, Intent, classify
 from copilot.planning.playbooks import Scope
-from copilot.planning.validator import PlanValidator
+from copilot.planning.validator import PlanValidationError, PlanValidator
+from opskit.logging import get_logger
 from opskit.timeutil import to_iso
+
+logger = get_logger(__name__)
 
 PLANNER_NAME = "rule-based"
 
@@ -49,6 +52,21 @@ _NOT_UNDERSTOOD = (
 )
 
 
+_NOT_PLANNABLE = (
+    "I could not turn that request into a valid plan. Please rephrase it, for example as "
+    "one of the following."
+)
+_ELLIPSIS = "..."
+
+
+def _goal(message: str) -> str:
+    """Return the request as the plan's goal, shortened to what a goal may hold."""
+    text = message.strip()
+    if len(text) <= GOAL_MAX_LENGTH:
+        return text
+    return text[: GOAL_MAX_LENGTH - len(_ELLIPSIS)].rstrip() + _ELLIPSIS
+
+
 class RuleBasedPlanner:
     """Builds plans from intent rules and playbooks."""
 
@@ -57,7 +75,19 @@ class RuleBasedPlanner:
         self._max_fan_out = max_fan_out
 
     async def plan(self, context: PlanningContext) -> PlanningOutcome:
-        """Return a plan, a clarification, or a recall for the request."""
+        """Return a plan, a clarification, or a recall for the request.
+
+        A request the playbooks cannot turn into a valid plan is answered with
+        a clarification. This planner is the last resort, so it never raises
+        for something a person typed.
+        """
+        try:
+            return self._plan(context)
+        except PlanValidationError as error:
+            logger.warning("rule_plan_rejected", issues=[str(issue) for issue in error.issues])
+            return Clarification(_NOT_PLANNABLE, EXAMPLE_REQUESTS)
+
+    def _plan(self, context: PlanningContext) -> PlanningOutcome:
         classification = classify(context.message)
         entities = extract_entities(context.message, context.now)
         conversation = context.conversation
@@ -89,7 +119,7 @@ class RuleBasedPlanner:
         return self._prepare(
             Plan(
                 intent=classification.intent.value,
-                goal=context.message.strip(),
+                goal=_goal(context.message),
                 planner=PLANNER_NAME,
                 steps=steps,
                 assumptions=assumptions,
@@ -187,7 +217,7 @@ class RuleBasedPlanner:
         return self._prepare(
             Plan(
                 intent=Intent.CONFIRM_WRITE.value,
-                goal=context.message.strip(),
+                goal=_goal(context.message),
                 planner=PLANNER_NAME,
                 steps=[
                     playbooks.tool(
