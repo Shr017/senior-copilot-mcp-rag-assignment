@@ -88,6 +88,10 @@ select = [
 "**/tests/**" = ["S101", "S105", "S106", "ARG001", "ARG002"]
 "tests/**" = ["S101", "S105", "S106", "ARG001", "ARG002"]
 "scripts/**" = ["S101"]
+# Markdown table rows cannot be wrapped; the token is the simulator's documented demo value.
+"scripts/generate_tool_catalog.py" = ["E501", "S105"]
+# Diagram labels are kept on one line each, next to the box they belong to.
+"scripts/build_architecture_diagram.py" = ["E501"]
 
 [tool.mypy]
 python_version = "3.12"
