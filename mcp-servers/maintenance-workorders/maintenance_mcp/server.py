@@ -6,6 +6,7 @@ from maintenance_mcp.settings import MaintenanceMcpSettings
 from maintenance_mcp.tools import MaintenanceTools
 from opskit.approval import ApprovalSigner, InMemoryNonceStore
 from opskit.mcpkit import ApprovalGate, McpToolServer
+from opskit.timeutil import utc_now
 
 INSTRUCTIONS = (
     "Access to the plant maintenance management system. Assets are identified by their plant "
@@ -15,8 +16,17 @@ INSTRUCTIONS = (
 
 
 def build_repository(settings: MaintenanceMcpSettings) -> MaintenanceRepository:
-    """Open the maintenance database described by ``settings``."""
-    return MaintenanceRepository(settings.database_path, settings.resolved_reference_time())
+    """Open the maintenance database described by ``settings``.
+
+    With the reference time set to ``now`` the repository reads the clock on
+    every use, so a server that runs for weeks keeps reporting what is overdue
+    today. With a fixed reference time it stands still at that moment.
+    """
+    return MaintenanceRepository(
+        settings.database_path,
+        settings.resolved_reference_time(),
+        clock=utc_now if settings.follows_wall_clock() else None,
+    )
 
 
 def build_server(repository: MaintenanceRepository, approval_signing_key: str) -> McpToolServer:

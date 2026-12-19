@@ -34,8 +34,12 @@ class MaintenanceMcpSettings(McpServerSettings):
         description="Key shared with the copilot approval service for write approvals.",
     )
 
+    def follows_wall_clock(self) -> bool:
+        """Return whether the maintenance system's time is the real time."""
+        return self.reference_time.strip().lower() == REFERENCE_NOW
+
     def resolved_reference_time(self) -> datetime:
-        """Return the reference time as a datetime."""
-        if self.reference_time.strip().lower() == REFERENCE_NOW:
+        """Return the reference time at this moment as a datetime."""
+        if self.follows_wall_clock():
             return utc_now()
         return parse_iso(self.reference_time)

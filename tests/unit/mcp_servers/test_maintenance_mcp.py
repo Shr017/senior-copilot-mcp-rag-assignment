@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from mcp import Client
 
+from connectors.maintenance_db.models import NewWorkOrder
 from connectors.maintenance_db.repository import IN_MEMORY, MaintenanceRepository
 from maintenance_mcp.server import build_repository, build_server
 from maintenance_mcp.settings import MaintenanceMcpSettings
@@ -268,3 +269,28 @@ def test_reference_time_now_follows_the_wall_clock(monkeypatch: pytest.MonkeyPat
     resolved = MaintenanceMcpSettings().resolved_reference_time()
 
     assert abs((datetime.now(UTC) - resolved).total_seconds()) < 5
+
+
+def test_a_server_following_the_wall_clock_dates_new_work_orders_today(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("MAINTENANCE_REFERENCE_TIME", "now")
+    monkeypatch.setenv("MAINTENANCE_DB_PATH", IN_MEMORY)
+    settings = MaintenanceMcpSettings()
+    repository = build_repository(settings)
+    try:
+        created = repository.create_work_order(
+            NewWorkOrder(
+                asset_tag="BFP-101",
+                title="Clean suction strainer",
+                description="Strainer differential pressure above 0.5 bar.",
+                work_type="corrective",
+                priority="high",
+                requested_by="operations-copilot",
+            )
+        )
+    finally:
+        repository.close()
+
+    assert settings.follows_wall_clock()
+    assert abs((datetime.now(UTC) - created.created_at).total_seconds()) < 5

@@ -13,7 +13,7 @@ guarded by one lock. Asynchronous callers run it in a worker thread.
 
 import sqlite3
 import threading
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -65,22 +65,31 @@ _WORK_ORDER_FROM = "FROM work_orders w JOIN assets a ON a.asset_tag = w.asset_ta
 _LIKE_ESCAPE = "\\"
 
 
+type Clock = Callable[[], datetime]
+"""Returns the current time in UTC."""
+
+
 class MaintenanceRepository:
     """Read and write access to work orders and preventive tasks."""
 
-    def __init__(self, database_path: str, reference_time: datetime) -> None:
+    def __init__(
+        self, database_path: str, reference_time: datetime, *, clock: Clock | None = None
+    ) -> None:
         """Open the database, create the schema and seed it when empty.
 
         Args:
             database_path: A file path, or ``:memory:`` for a private database.
-            reference_time: The maintenance system's notion of "now". Overdue
-                calculations and new work orders use it, and the seed history
-                is laid out relative to it.
+            reference_time: The maintenance system's notion of "now" when the
+                repository is opened. The seed history is laid out relative
+                to it.
+            clock: Returns the current time for overdue calculations and new
+                work orders. Without one, time stands still at
+                ``reference_time``, which makes a demonstration repeatable.
 
         Raises:
             MaintenanceDbUnavailableError: If the database cannot be opened.
         """
-        self._reference_time = reference_time
+        self._clock: Clock = clock if clock is not None else (lambda: reference_time)
         self._lock = threading.Lock()
         try:
             if database_path != IN_MEMORY:
@@ -238,7 +247,8 @@ class MaintenanceRepository:
             UnknownAssetError: If the asset tag is not registered.
         """
         self.get_asset(new.asset_tag)
-        year = self._reference_time.year
+        created_at = self._clock()
+        year = created_at.year
         prefix = f"WO-{year}-"
         try:
             with self._lock, self._connection:
@@ -263,7 +273,7 @@ class MaintenanceRepository:
                         new.work_type,
                         new.priority,
                         new.requested_by,
-                        to_iso(self._reference_time),
+                        to_iso(created_at),
                         new.source_alarm_id,
                     ),
                 )
@@ -302,7 +312,7 @@ class MaintenanceRepository:
 
     def _to_task(self, row: sqlite3.Row) -> PreventiveTask:
         next_due = parse_iso(row["next_due_at"])
-        seconds_overdue = (self._reference_time - next_due).total_seconds()
+        seconds_overdue = (self._clock() - next_due).total_seconds()
         days_overdue = max(0, int(seconds_overdue // _SECONDS_PER_DAY))
         state: TaskState
         if seconds_overdue > 0:

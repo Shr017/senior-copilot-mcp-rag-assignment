@@ -86,6 +86,7 @@ _AUTHENTICATION_STATUSES = frozenset({401, 403})
 _NOT_FOUND = 404
 _RATE_LIMITED = 429
 _FIRST_ERROR_STATUS = 400
+_UNADDRESSABLE_SEGMENTS = frozenset({"", ".", ".."})
 
 
 @dataclass(frozen=True, slots=True)
@@ -232,7 +233,9 @@ class AlarmApiClient:
             retries += last.attempts - 1
             total_items = last.data.pagination.total_items
             alarms.extend(last.data.data[: max_items - len(alarms)])
-            has_next = last.data.pagination.has_next
+            # An empty page ends the reading even if the API claims there is
+            # another one; otherwise a wrong flag would be followed forever.
+            has_next = last.data.pagination.has_next and bool(last.data.data)
         collection = AlarmCollection(
             alarms=alarms,
             total_items=total_items,
@@ -458,8 +461,16 @@ def _path_segment(identifier: str) -> str:
     """Encode an identifier for use as one URL path segment.
 
     Encoding every reserved character, including the slash, means an
-    identifier can never address a different resource than intended.
+    identifier can never address a different resource than intended. The dot
+    segments are refused outright: they are not reserved characters, so they
+    pass through encoding unchanged, and an HTTP client or server resolves
+    them against the path.
+
+    Raises:
+        AlarmApiValidationError: If the identifier is empty or a dot segment.
     """
+    if identifier.strip() in _UNADDRESSABLE_SEGMENTS:
+        raise AlarmApiValidationError(f"{identifier!r} is not a valid identifier.")
     return quote(identifier, safe="")
 
 

@@ -289,6 +289,38 @@ async def test_identifiers_are_encoded_as_a_single_path_segment() -> None:
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("identifier", ["", " ", ".", ".."])
+async def test_dot_segments_and_empty_identifiers_are_refused_before_any_request(
+    identifier: str,
+) -> None:
+    recorder = Recorder(ok({}))
+    client = make_client(recorder)
+
+    with pytest.raises(AlarmApiValidationError, match="not a valid identifier"):
+        await client.get_asset_metadata(identifier, TRACE)
+    with pytest.raises(AlarmApiValidationError, match="not a valid identifier"):
+        await client.get_alarm(identifier, TRACE)
+
+    assert recorder.requests == []
+
+
+@pytest.mark.anyio
+async def test_pagination_ends_at_an_empty_page_even_if_another_is_announced() -> None:
+    recorder = Recorder(
+        alarm_page([1, 2], page=1, total=9, has_next=True),
+        alarm_page([], page=2, total=9, has_next=True),
+        alarm_page([], page=3, total=9, has_next=True),
+    )
+    client = make_client(recorder)
+
+    response = await client.get_all_alarms(AlarmListRequest(page_size=2), TRACE, max_items=100)
+
+    assert len(recorder.requests) == 2
+    assert len(response.data.alarms) == 2
+    assert response.data.truncated is True
+
+
+@pytest.mark.anyio
 async def test_pagination_is_followed_until_the_last_page() -> None:
     recorder = Recorder(
         alarm_page([1, 2], page=1, total=5, has_next=True),

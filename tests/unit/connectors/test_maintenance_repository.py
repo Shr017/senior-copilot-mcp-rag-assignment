@@ -270,3 +270,32 @@ def test_a_write_the_database_refuses_is_reported(tmp_path: Path) -> None:
     with pytest.raises(MaintenanceDbUnavailableError, match="could not store the work order"):
         repository.create_work_order(new_work_order())
     repository.close()
+
+
+def test_a_clock_moves_overdue_calculations_and_new_work_orders_forward() -> None:
+    moments = [REFERENCE]
+    repo = MaintenanceRepository(IN_MEMORY, REFERENCE, clock=lambda: moments[-1])
+    try:
+        before = {task.task_id: task for task in repo.get_preventive_tasks("BFP-101")}
+
+        moments.append(REFERENCE + timedelta(days=400))
+        after = {task.task_id: task for task in repo.get_preventive_tasks("BFP-101")}
+        created = repo.create_work_order(new_work_order())
+
+        assert {task.state for task in before.values()} != {"overdue"}
+        assert {task.state for task in after.values()} == {"overdue"}
+        for task_id, task in before.items():
+            if task.state == "overdue":
+                assert after[task_id].days_overdue == task.days_overdue + 400
+        assert created.work_order_id.startswith("WO-2027-")
+        assert created.created_at == REFERENCE + timedelta(days=400)
+    finally:
+        repo.close()
+
+
+def test_without_a_clock_time_stands_still_at_the_reference_time(
+    repository: MaintenanceRepository,
+) -> None:
+    created = repository.create_work_order(new_work_order())
+
+    assert created.created_at == REFERENCE
