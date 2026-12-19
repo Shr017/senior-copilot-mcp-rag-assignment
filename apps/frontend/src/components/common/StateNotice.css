@@ -3,10 +3,23 @@
   gap: var(--space-3);
   align-items: flex-start;
   padding: var(--space-4);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
   color: var(--color-text-muted);
 }
 
+.state-notice > .icon {
+  margin-top: 0.15em;
+  color: var(--color-accent);
+}
+
 .state-notice--error {
+  border-style: solid;
+  border-color: color-mix(in oklch, var(--color-failed-solid) 50%, transparent);
+  background: var(--color-failed-tint);
+}
+
+.state-notice--error > .icon {
   color: var(--color-failed);
 }
 
@@ -18,7 +31,8 @@
 }
 
 .state-notice__title {
-  font-weight: 600;
+  color: var(--color-text);
+  font-weight: 650;
 }
 
 .state-notice__detail {

@@ -1,11 +1,11 @@
 .tools-view {
   display: grid;
-  gap: var(--space-6);
+  gap: var(--space-5);
   align-content: start;
   width: 100%;
   max-width: 64rem;
   margin: 0 auto;
-  padding: var(--space-5) var(--space-4) var(--space-7);
+  padding: var(--space-6) var(--space-4) var(--space-7);
 }
 
 .tools-view__header {
@@ -16,17 +16,27 @@
   justify-content: space-between;
 }
 
+.tools-view__header h2 {
+  font-size: var(--text-2xl);
+  letter-spacing: -0.025em;
+}
+
 .tools-view__intro {
   max-width: var(--measure);
-  margin-top: calc(-1 * var(--space-4));
+  margin-top: calc(-1 * var(--space-3));
 }
+
+/* One sheet per server */
 
 .server {
   display: grid;
   gap: var(--space-3);
   min-width: 0;
-  padding-top: var(--space-5);
-  border-top: 1px solid var(--color-border-strong);
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
 }
 
 .server__header {
@@ -37,7 +47,20 @@
 }
 
 .server__header .server-tag {
+  gap: var(--space-3);
   font-size: var(--text-lg);
+  letter-spacing: -0.015em;
+}
+
+.server__header .server-tag__name {
+  font-weight: 700;
+}
+
+.server__header .server-tag__mark {
+  min-width: 2.5rem;
+  height: 1.75rem;
+  border-radius: 7px;
+  font-size: var(--text-sm);
 }
 
 .server__error {
@@ -66,6 +89,10 @@
   border-top: 1px solid var(--color-border);
 }
 
+.tool:last-child {
+  padding-bottom: 0;
+}
+
 .tool__header {
   display: flex;
   flex-wrap: wrap;
@@ -75,7 +102,7 @@
 
 .tool__name {
   margin-right: var(--space-2);
-  font-size: var(--text-base);
+  font-size: 0.9375rem;
   font-weight: 700;
   overflow-wrap: anywhere;
 }
@@ -97,4 +124,10 @@
 
 .tool__schemas .disclosure {
   width: 100%;
+}
+
+@media (max-width: 47.99rem) {
+  .server {
+    padding: var(--space-4);
+  }
 }

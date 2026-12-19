@@ -5,20 +5,20 @@
 }
 
 .answer__summary {
-  font-size: var(--text-base);
   font-weight: 500;
+  line-height: 1.55;
 }
 
 .answer__section {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
 .answer__list {
   display: grid;
-  gap: var(--space-2);
-  padding-left: var(--space-4);
-  list-style: disc;
+  gap: var(--space-3);
+  padding-left: var(--space-5);
+  list-style: square;
 }
 
 .answer__list--ordered {
@@ -26,7 +26,13 @@
 }
 
 .answer__list li::marker {
-  color: var(--color-text-muted);
+  color: var(--color-accent);
+}
+
+.answer__list--ordered li::marker {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: 700;
 }
 
 .answer__confidence {
@@ -55,15 +61,16 @@
   vertical-align: baseline;
 }
 
-/* Drafts */
+/* Drafts: a sheet of paper that has not been sent. */
 
 .draft {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-3);
   padding: var(--space-4);
-  border: 1px dashed var(--color-border-strong);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-surface);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-2);
 }
 
 .draft__header {
@@ -75,7 +82,9 @@
 }
 
 .draft__title {
-  font-weight: 650;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .draft__labels {
@@ -87,15 +96,18 @@
 .draft__label {
   padding: 0 var(--space-2);
   border: 1px solid var(--color-border);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
+  background: var(--color-sunken);
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
+  line-height: 1.7;
 }
 
 .draft__body {
   max-height: 22rem;
   padding: var(--space-3);
   overflow: auto;
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-sunken);
   line-height: 1.6;

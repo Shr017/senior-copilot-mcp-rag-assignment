@@ -24,7 +24,7 @@ export function CitationMarker({ citationId, target, onSelect }: CitationMarkerP
   return (
     <button
       type="button"
-      className="citation"
+      className={`citation citation--${target.kind}`}
       title={description}
       aria-label={`Source ${citationId}: ${description}`}
       onClick={() => onSelect(citationId)}

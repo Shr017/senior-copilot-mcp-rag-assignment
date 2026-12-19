@@ -56,6 +56,18 @@ describe('AnswerView', () => {
     );
   });
 
+  it('tells a citation of a tool result apart from a citation of a document', () => {
+    renderAnswer();
+
+    const tool = screen.getAllByRole('button', { name: /^Source T7:/ })[0];
+    const document = screen.getAllByRole('button', { name: /^Source D2:/ })[0];
+
+    expect(tool).toHaveClass('citation--tool');
+    expect(tool).not.toHaveClass('citation--document');
+    expect(document).toHaveClass('citation--document');
+    expect(document).not.toHaveClass('citation--tool');
+  });
+
   it('reports the citation that was clicked', async () => {
     const onCitationSelect = renderAnswer();
 

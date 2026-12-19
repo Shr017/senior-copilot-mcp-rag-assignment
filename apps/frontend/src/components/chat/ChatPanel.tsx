@@ -10,6 +10,9 @@ import { Composer } from './Composer';
 import { SuggestedPrompts } from './SuggestedPrompts';
 import './ChatPanel.css';
 
+/** What happens to a request, in order; shown before the first one is sent. */
+const METHOD = ['Plan the steps', 'Call MCP tools', 'Retrieve documents', 'Cite every statement'];
+
 interface ChatPanelProps {
   state: CopilotState;
   busy: boolean;
@@ -47,10 +50,20 @@ export function ChatPanel({
         {turnCount === 0 ? (
           <div className="chat__welcome">
             <p className="chat__lead">Ask about alarms, assets and operating procedures.</p>
-            <p className="muted">
+            <p className="chat__intro muted">
               The copilot plans tool calls across the MCP servers, retrieves the applicable
               documents, and answers with a citation for every statement.
             </p>
+            <ol className="method" aria-label="How a request is answered">
+              {METHOD.map((stage, index) => (
+                <li key={stage} className="method__stage">
+                  <span className="method__number" aria-hidden="true">
+                    {index + 1}
+                  </span>
+                  {stage}
+                </li>
+              ))}
+            </ol>
             <SuggestedPrompts config={config} disabled={busy} onPromptSelect={onSend} />
           </div>
         ) : (

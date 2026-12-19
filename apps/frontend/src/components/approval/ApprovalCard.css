@@ -1,10 +1,14 @@
+/* A write that waits for a decision stands out from everything around it. */
+
 .approval {
   display: grid;
   gap: var(--space-3);
   padding: var(--space-4);
-  border: 1px solid color-mix(in oklch, var(--color-awaiting) 40%, transparent);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  border: 1px solid color-mix(in oklch, var(--color-awaiting-solid) 55%, transparent);
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklch, var(--color-awaiting-tint) 40%, var(--color-raised));
+  box-shadow: var(--shadow-2);
+  animation: rise-in 320ms var(--ease-out) backwards;
 }
 
 .approval__header {
@@ -14,8 +18,13 @@
   align-items: center;
 }
 
+.approval__header code {
+  font-weight: 700;
+}
+
 .approval__summary {
-  font-weight: 600;
+  font-weight: 650;
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
@@ -30,6 +39,11 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+.approval__buttons .button {
+  min-width: 7rem;
+  min-height: var(--touch-target);
 }
 
 .approval__request-error {

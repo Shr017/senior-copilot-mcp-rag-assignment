@@ -2,8 +2,8 @@
   display: grid;
   gap: var(--space-2);
   padding: var(--space-3);
-  border: 1px solid color-mix(in oklch, var(--color-failed) 35%, transparent);
-  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in oklch, var(--color-failed-solid) 50%, transparent);
+  border-radius: var(--radius-md);
   background: var(--color-failed-tint);
 }
 

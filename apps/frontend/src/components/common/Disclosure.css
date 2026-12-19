@@ -10,12 +10,18 @@
   font-size: var(--text-sm);
   font-weight: 600;
   text-align: left;
+  transition: color var(--transition-fast);
 }
 
-.disclosure__toggle:hover {
+.disclosure__toggle .icon {
   color: var(--color-accent);
 }
 
+.disclosure__toggle:hover {
+  color: var(--color-accent-strong);
+}
+
 .disclosure__content {
-  padding: var(--space-1) 0 var(--space-2) var(--space-4);
+  padding: var(--space-2) 0 var(--space-2) var(--space-4);
+  animation: rise-in 220ms var(--ease-out) backwards;
 }

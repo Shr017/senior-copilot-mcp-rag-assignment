@@ -4,6 +4,7 @@
 import type { AppConfig } from '../../api/types';
 import type { Resource } from '../../hooks/useResource';
 import { StateNotice } from '../common/StateNotice';
+import { Icon } from '../icons/Icon';
 
 interface SuggestedPromptsProps {
   config: Resource<AppConfig>;
@@ -29,15 +30,19 @@ export function SuggestedPrompts({ config, disabled, onPromptSelect }: Suggested
     <section className="suggestions" aria-labelledby="suggestions-title">
       <h4 id="suggestions-title">Example requests</h4>
       <ul className="prompt-list">
-        {config.data.example_requests.map((example) => (
+        {config.data.example_requests.map((example, index) => (
           <li key={example}>
             <button
               type="button"
-              className="prompt"
+              className="prompt prompt--numbered"
               disabled={disabled}
               onClick={() => onPromptSelect(example)}
             >
-              {example}
+              <span className="prompt__number mono" aria-hidden="true">
+                {String(index + 1).padStart(2, '0')}
+              </span>
+              <span className="prompt__text">{example}</span>
+              <Icon name="arrow-right" />
             </button>
           </li>
         ))}

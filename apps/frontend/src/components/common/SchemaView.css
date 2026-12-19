@@ -26,7 +26,7 @@
 }
 
 .schema__type {
-  color: var(--color-running);
+  color: var(--color-accent-strong);
   overflow-wrap: anywhere;
 }
 
