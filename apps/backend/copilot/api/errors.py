@@ -30,11 +30,14 @@ _INTERNAL = "INTERNAL"
 class ApiError(Exception):
     """A failure with an HTTP status and a message that is safe to show."""
 
-    def __init__(self, status_code: int, message: str, code: str | None = None) -> None:
+    def __init__(
+        self, status_code: int, message: str, code: str | None = None, details: Any = None
+    ) -> None:
         super().__init__(message)
         self.status_code = status_code
         self.message = message
         self.code = code or _CODES.get(status_code, _INTERNAL)
+        self.details = details
 
 
 def error_body(code: str, message: str, details: Any = None) -> dict[str, Any]:
@@ -48,7 +51,9 @@ def install_error_handlers(app: FastAPI) -> None:
     async def api_error(_request: Request, error: Exception) -> JSONResponse:
         if not isinstance(error, ApiError):
             raise error
-        return JSONResponse(error_body(error.code, error.message), status_code=error.status_code)
+        return JSONResponse(
+            error_body(error.code, error.message, error.details), status_code=error.status_code
+        )
 
     async def http_error(_request: Request, error: Exception) -> JSONResponse:
         if not isinstance(error, StarletteHTTPException):

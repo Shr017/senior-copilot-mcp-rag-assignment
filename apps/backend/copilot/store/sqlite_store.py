@@ -149,6 +149,18 @@ class CopilotStore:
 
         return await _in_thread(read)
 
+    async def list_approvals(self, run_id: str) -> list[ApprovalRequest]:
+        """Return the approvals requested by a run, in the order they were requested."""
+
+        def read() -> list[ApprovalRequest]:
+            with self._lock:
+                rows = self._connection.execute(
+                    "SELECT record FROM approvals WHERE run_id = ? ORDER BY rowid", (run_id,)
+                ).fetchall()
+            return [ApprovalRequest.model_validate_json(row[0]) for row in rows]
+
+        return await _in_thread(read)
+
 
 async def _in_thread[ResultT](operation: Callable[[], ResultT]) -> ResultT:
     return await anyio.to_thread.run_sync(operation)

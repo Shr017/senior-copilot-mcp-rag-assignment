@@ -190,9 +190,35 @@ def test_an_approval_cannot_be_used_twice_and_a_rejection_writes_nothing(
     assert again.status_code == 409
     assert again.json()["error"]["code"] == "CONFLICT"
     assert "already executed" in again.json()["error"]["message"]
+    assert again.json()["error"]["details"] == {"approval_status": "executed"}
     assert unknown.status_code == 404
     stored = json.loads((tmp_path / "issues.json").read_text(encoding="utf-8"))
     assert len(stored) == 1
+
+
+def test_a_waiting_approval_can_be_found_again_and_decided_after_a_reload(
+    client: TestClient,
+) -> None:
+    draft_run = chat(client, ISSUE_REQUEST)
+    confirm = chat(client, "Yes, create the issue", draft_run.conversation_id)
+    requested = confirm.data("approval_required")["approval"]
+
+    reloaded = client.get(f"/api/conversations/{draft_run.conversation_id}").json()
+    of_run = client.get(f"/api/runs/{confirm.run_id}/approvals").json()
+    of_draft_run = client.get(f"/api/runs/{draft_run.run_id}/approvals").json()
+    unknown = client.get("/api/runs/run-does-not-exist/approvals")
+
+    assert reloaded["approvals"] == [requested]
+    assert of_run == {"run_id": confirm.run_id, "approvals": [requested]}
+    assert of_draft_run["approvals"] == []
+    assert unknown.status_code == 404
+
+    found = reloaded["approvals"][0]
+    decided = client.post(f"/api/approvals/{found['approval_id']}", json={"decision": "approve"})
+    after = client.get(f"/api/runs/{confirm.run_id}/approvals").json()["approvals"]
+
+    assert decided.json()["approval"]["status"] == "executed"
+    assert [item["status"] for item in after] == ["executed"]
 
 
 def test_create_request_without_a_draft_asks_for_one(client: TestClient) -> None:
@@ -454,4 +480,8 @@ def test_unknown_resources_and_routes_use_the_uniform_error_shape(client: TestCl
     assert (run.status_code, run.json()["error"]["code"]) == (404, "NOT_FOUND")
     assert (route.status_code, route.json()["error"]["code"]) == (404, "NOT_FOUND")
     assert (method.status_code, method.json()["error"]["code"]) == (405, "METHOD_NOT_ALLOWED")
-    assert conversation.json() == {"conversation_id": "conv-unknown", "runs": []}
+    assert conversation.json() == {
+        "conversation_id": "conv-unknown",
+        "runs": [],
+        "approvals": [],
+    }

@@ -174,8 +174,16 @@ async def test_expired_request_cannot_be_approved(
     approval_id = await pending(service, store)
     clock.now = STARTED + timedelta(seconds=301)
 
-    with pytest.raises(ApprovalStateError, match="expired"):
+    listed_before = await service.list_for_run("run-1")
+    assert [item.status for item in listed_before] == ["expired"]
+    stored_before = await store.get_approval(approval_id)
+    assert stored_before is not None
+    assert stored_before.status == "pending"
+
+    with pytest.raises(ApprovalStateError, match="expired") as raised:
         await service.decide(approval_id, "approve", TRACE)
+
+    assert raised.value.status == "expired"
 
     assert script.notes == []
     expired = await store.get_approval(approval_id)

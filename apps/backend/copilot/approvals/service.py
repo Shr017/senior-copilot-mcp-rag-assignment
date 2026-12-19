@@ -47,7 +47,16 @@ class ApprovalNotFoundError(Exception):
 
 
 class ApprovalStateError(Exception):
-    """The approval request was already decided or has expired."""
+    """The approval request was already decided or has expired.
+
+    Attributes:
+        status: The state the request is in, for a client that wants to show
+            more than the message.
+    """
+
+    def __init__(self, message: str, status: ApprovalStatus) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,6 +137,21 @@ class ApprovalService:
         )
         return approval
 
+    async def list_for_run(self, run_id: str) -> list[ApprovalRequest]:
+        """Return the approvals a run asked for, as they stand now.
+
+        A request that is still pending after its deadline is reported as
+        expired. Nothing is written: the stored request changes state when
+        somebody tries to decide it.
+        """
+        now = self._clock()
+        return [
+            approval.model_copy(update={"status": "expired"})
+            if approval.status == "pending" and now >= approval.expires_at
+            else approval
+            for approval in await self._store.list_approvals(run_id)
+        ]
+
     async def decide(
         self, approval_id: str, decision: ApprovalDecision, trace: TraceContext
     ) -> ApprovalOutcome:
@@ -152,12 +176,12 @@ class ApprovalService:
             if approval is None:
                 raise ApprovalNotFoundError(f"approval {approval_id!r} does not exist")
             if approval.status != "pending":
-                raise ApprovalStateError(f"approval is already {approval.status}")
+                raise ApprovalStateError(f"approval is already {approval.status}", approval.status)
             if await self._store.get_run(approval.run_id) is None:
                 # The run that asked for this approval has not been stored yet.
                 # Deciding now would leave its trace out of step with reality.
                 raise ApprovalStateError(
-                    "the run is still in progress; decide once it has finished"
+                    "the run is still in progress; decide once it has finished", approval.status
                 )
             now = self._clock()
             if now >= approval.expires_at:
@@ -170,7 +194,7 @@ class ApprovalService:
                         message="The approval request expired before a decision was made.",
                     ),
                 )
-                raise ApprovalStateError("approval has expired; ask the copilot again")
+                raise ApprovalStateError("approval has expired; ask the copilot again", "expired")
 
             if decision == "reject":
                 finished = await self._finish(approval, "rejected", now)

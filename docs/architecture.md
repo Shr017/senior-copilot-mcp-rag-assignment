@@ -217,9 +217,10 @@ results, and without it a retrieval cannot be explained afterwards.
 | POST | `/api/chat` | Start a run; responds with a server-sent event stream |
 | GET | `/api/mcp/servers` | Servers, status, tools, input and output schemas |
 | POST | `/api/mcp/refresh` | Run discovery again |
-| GET | `/api/conversations/{id}` | Stored runs of a conversation |
+| GET | `/api/conversations/{id}` | Stored runs of a conversation and the approvals they asked for |
 | GET | `/api/runs/{id}` | Plan, step trace, evidence and answer of one run |
-| POST | `/api/approvals/{id}` | Approve or reject a pending write |
+| GET | `/api/runs/{id}/approvals` | Approvals one run asked for, as they stand now |
+| POST | `/api/approvals/{id}` | Approve or reject a pending write. A refusal (409) names the request's state in `error.details.approval_status` |
 | GET | `/api/rag/documents` | Indexed documents |
 | GET | `/api/config` | Non-secret runtime settings |
 | GET | `/health` | Liveness and MCP server status |

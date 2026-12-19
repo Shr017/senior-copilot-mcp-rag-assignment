@@ -164,11 +164,21 @@ async def refresh_servers(services: ServicesDependency) -> dict[str, Any]:
 async def get_conversation(
     conversation_id: Identifier, services: ServicesDependency
 ) -> dict[str, Any]:
-    """Return every stored run of a conversation, oldest first."""
+    """Return every stored run of a conversation, oldest first.
+
+    The approvals its runs asked for are included, so a client that loads a
+    conversation again can still show, and decide, a write that is waiting.
+    """
     runs = await services.store.list_runs(conversation_id)
+    approvals = [
+        approval.model_dump(mode="json")
+        for run in runs
+        for approval in await services.approvals.list_for_run(run.run_id)
+    ]
     return {
         "conversation_id": conversation_id,
         "runs": [run.model_dump(mode="json") for run in runs],
+        "approvals": approvals,
     }
 
 
@@ -179,6 +189,15 @@ async def get_run(run_id: Identifier, services: ServicesDependency) -> dict[str,
     if run is None:
         raise ApiError(404, f"Run {run_id} does not exist.")
     return run.model_dump(mode="json")
+
+
+@router.get("/api/runs/{run_id}/approvals")
+async def list_run_approvals(run_id: Identifier, services: ServicesDependency) -> dict[str, Any]:
+    """Return the approvals one run asked for, as they stand now."""
+    if await services.store.get_run(run_id) is None:
+        raise ApiError(404, f"Run {run_id} does not exist.")
+    approvals = await services.approvals.list_for_run(run_id)
+    return {"run_id": run_id, "approvals": [item.model_dump(mode="json") for item in approvals]}
 
 
 @router.post("/api/approvals/{approval_id}")
@@ -195,7 +214,11 @@ async def decide_approval(
     except ApprovalNotFoundError as error:
         raise ApiError(404, "The approval request does not exist.") from error
     except ApprovalStateError as error:
-        raise ApiError(409, f"The approval cannot be decided: {error}.") from error
+        raise ApiError(
+            409,
+            f"The approval cannot be decided: {error}.",
+            details={"approval_status": error.status},
+        ) from error
     return {
         "approval": outcome.approval.model_dump(mode="json"),
         "step": outcome.step.model_dump(mode="json") if outcome.step is not None else None,
