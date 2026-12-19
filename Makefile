@@ -32,8 +32,9 @@ test:  ## Run every Python test
 test-fast:  ## Run the unit tests only
 	uv run pytest tests/unit rag/tests
 
-coverage:  ## Run the tests with branch coverage and write docs/coverage
+coverage:  ## Run the tests with branch coverage and write the reports to docs/coverage
 	uv run pytest --cov --cov-report=term --cov-report=html:docs/coverage/html --cov-report=xml:docs/coverage/coverage.xml
+	$(PYTHON) scripts/coverage_summary.py
 
 ingest:  ## Build or refresh the retrieval index from rag/documents
 	$(PYTHON) -m rag.ingestion
