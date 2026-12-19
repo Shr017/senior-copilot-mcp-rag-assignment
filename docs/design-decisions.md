@@ -92,7 +92,12 @@ the copilot does not protect the server from another client. A signature the
 model cannot produce does both. Binding the arguments means the approval of
 one issue cannot be used to file a different one; the nonce means it cannot be
 used twice. The validator additionally rejects a plan that tries to supply an
-`approval` value.
+`approval` value, or to repeat a write tool for each element of a list.
+
+The approval request a person sees may wait for minutes; the token is signed
+only at the moment of approval and is valid for 60 seconds. The request is
+recorded as `executing` before the write is sent, so a second click, a retry
+or a restart can never send the same write twice.
 
 ## 6. RAG in process, not behind MCP
 

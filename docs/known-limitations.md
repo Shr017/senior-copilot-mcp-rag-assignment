@@ -57,9 +57,15 @@
   run behind an identity-aware proxy.
 - Tokens are static shared secrets from the environment. There is no rotation
   and no per-user token.
-- Spent approval nonces are held in the memory of each MCP server. They are
-  lost on restart; the short expiry of a token (five minutes) bounds the
-  window in which a restarted server would accept a replay.
+- Spent approval nonces are held in the memory of each MCP server process, so
+  a token is single-use per process. They are lost on restart; the short
+  expiry of a token (60 seconds) bounds the window in which a restarted
+  server, or a second replica, would accept a replay.
+- An approved write is sent at most once. If the copilot cannot record the
+  result, for example because it stops between sending the write and storing
+  the outcome, the approval stays in the state `executing` and is never sent
+  again; whether the write happened has to be checked in the target system.
+  The write tools take no idempotency key.
 - MCP servers trust the trace identifiers a client sends. They are used for
   correlation only, never for authorisation.
 

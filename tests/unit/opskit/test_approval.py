@@ -6,6 +6,7 @@ import json
 import pytest
 
 from opskit.approval import (
+    NONCE_RETENTION_MARGIN_SECONDS,
     ApprovalError,
     ApprovalSigner,
     InMemoryNonceStore,
@@ -115,7 +116,10 @@ def test_tampered_claims_are_rejected(signer: ApprovalSigner, nonces: InMemoryNo
         signer.verify(f"{tampered}.{signature}", TOOL, ARGUMENTS, nonces)
 
 
-@pytest.mark.parametrize("token", ["", "no-separator", ".only-signature", "only-body."])
+@pytest.mark.parametrize(
+    "token",
+    ["", "no-separator", ".only-signature", "only-body.", "\u00e9.\u00e9", "body.sign\u00e9"],
+)
 def test_malformed_tokens_are_rejected(
     signer: ApprovalSigner, nonces: InMemoryNonceStore, token: str
 ) -> None:
@@ -138,11 +142,31 @@ def test_short_signing_key_is_refused() -> None:
         ApprovalSigner("short")
 
 
-def test_nonce_store_forgets_expired_nonces(clock: FakeClock) -> None:
+def test_nonce_store_forgets_nonces_only_well_after_their_token_expired(
+    clock: FakeClock,
+) -> None:
     store = InMemoryNonceStore(clock)
-    assert store.consume("n1", int(clock.now) + 10)
-    assert not store.consume("n1", int(clock.now) + 10)
+    expires_at = int(clock.now) + 10
+    assert store.consume("n1", expires_at)
+    assert not store.consume("n1", expires_at)
 
-    clock.now += 11
+    clock.now = expires_at + NONCE_RETENTION_MARGIN_SECONDS - 1
+    assert not store.consume("n1", expires_at)
 
+    clock.now = expires_at + NONCE_RETENTION_MARGIN_SECONDS
     assert store.consume("n1", int(clock.now) + 10)
+
+
+def test_a_token_cannot_be_replayed_at_the_moment_it_expires() -> None:
+    """The signer and the nonce store read the clock at different instants."""
+    signer_clock, store_clock = FakeClock(1_000_000.0), FakeClock(1_000_000.0)
+    signer = ApprovalSigner(KEY, signer_clock)
+    store = InMemoryNonceStore(store_clock)
+    token = signer.issue(TOOL, ARGUMENTS, ttl_seconds=100)
+    signer.verify(token, TOOL, ARGUMENTS, store)
+
+    signer_clock.now = 1_000_099.999
+    store_clock.now = 1_000_100.0
+
+    with pytest.raises(ApprovalError, match="already been used"):
+        signer.verify(token, TOOL, ARGUMENTS, store)

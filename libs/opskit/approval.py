@@ -53,11 +53,17 @@ class NonceStore(Protocol):
         ...
 
 
+NONCE_RETENTION_MARGIN_SECONDS = 60
+
+
 class InMemoryNonceStore:
     """Nonce store for a single server process.
 
-    Spent nonces are kept until their token would have expired anyway, which
-    bounds memory without ever allowing a replay.
+    Spent nonces are kept until their token has expired, plus a margin, which
+    bounds memory without allowing a replay. The margin covers the moment at
+    which a token expires: the signer and this store read the clock at
+    slightly different times, and without it a nonce could be forgotten while
+    its token was still being accepted.
     """
 
     def __init__(self, clock: Callable[[], float] = time.time) -> None:
@@ -69,7 +75,11 @@ class InMemoryNonceStore:
         """Mark ``nonce`` as spent; return False if it was spent before."""
         now = self._clock()
         with self._lock:
-            self._spent = {key: expiry for key, expiry in self._spent.items() if expiry > now}
+            self._spent = {
+                key: expiry
+                for key, expiry in self._spent.items()
+                if expiry + NONCE_RETENTION_MARGIN_SECONDS > now
+            }
             if nonce in self._spent:
                 return False
             self._spent[nonce] = expires_at
@@ -137,7 +147,7 @@ class ApprovalSigner:
             ApprovalError: If any check fails.
         """
         body, separator, signature = token.partition(".")
-        if not separator or not body or not signature:
+        if not token.isascii() or not separator or not body or not signature:
             raise ApprovalError("approval token is malformed")
         if not hmac.compare_digest(_encode(self._sign(body)), signature):
             raise ApprovalError("approval token signature is invalid")
