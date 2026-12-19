@@ -5,11 +5,13 @@ from collections.abc import Callable
 from typing import Any
 
 import httpx2
+import openai
 import pytest
 from openai import AsyncAzureOpenAI, AsyncOpenAI
 
 from copilot.llm.base import (
     LlmConfigurationError,
+    LlmError,
     LlmInvalidReplyError,
     LlmMessage,
     LlmRejectedError,
@@ -103,6 +105,40 @@ async def test_reply_that_is_not_a_json_object_is_rejected(content: str | None) 
 
     with pytest.raises(LlmInvalidReplyError):
         await provider.complete_json(MESSAGES, purpose="planning")
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx2.Response(200, text="<html>Gateway</html>", headers={"content-type": "text/html"}),
+        httpx2.Response(200, json=["not", "a", "completion"]),
+        httpx2.Response(200, content=b""),
+    ],
+)
+async def test_a_success_status_without_a_completion_is_an_invalid_reply(
+    response: httpx2.Response,
+) -> None:
+    with pytest.raises(LlmInvalidReplyError, match="did not return a completion"):
+        await provider_with(lambda _request: response).complete_json(MESSAGES, purpose="planning")
+
+
+@pytest.mark.anyio
+async def test_any_other_sdk_failure_is_a_language_model_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = AsyncOpenAI(api_key=API_KEY, base_url="https://llm.test/v1", max_retries=0)
+
+    async def fail(**_request: Any) -> None:
+        raise openai.OpenAIError(f"unexpected failure mentioning {API_KEY}")
+
+    monkeypatch.setattr(client.chat.completions, "create", fail)
+    provider = OpenAiChatProvider(client, name="openai", model="test-model", temperature=None)
+
+    with pytest.raises(LlmError) as raised:
+        await provider.complete_json(MESSAGES, purpose="planning")
+
+    assert API_KEY not in str(raised.value)
 
 
 @pytest.mark.anyio

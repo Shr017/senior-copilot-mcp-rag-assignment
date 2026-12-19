@@ -238,3 +238,32 @@ def test_model_cannot_execute_a_write_by_planning_it(backend: Any, tmp_path: Any
     assert run.types().count("approval_required") == 1
     assert not (tmp_path / "issues.json").exists()
     assert len(llm.calls) == 3
+
+
+def test_confirming_a_draft_files_exactly_what_was_drafted_without_asking_the_model(
+    backend: Any, tmp_path: Any
+) -> None:
+    outage = LlmUnavailableError("model is down")
+    llm = ScriptedLlm(outage, outage, outage)
+    with backend(llm=llm) as client:
+        drafted = chat(
+            client,
+            "Find recurring alarms for Boiler Feed Pump 101 and prepare a GitHub issue draft.",
+        )
+        conversation_id = drafted.data("run_started")["conversation_id"]
+        draft = drafted.answer["drafts"][0]
+
+        confirmed = chat(client, "Yes, create the issue", conversation_id)
+        approval = confirmed.data("approval_required")["approval"]
+        decided = client.post(
+            f"/api/approvals/{approval['approval_id']}", json={"decision": "approve"}
+        ).json()
+
+    assert [purpose for purpose, _messages in llm.calls] == ["planning", "synthesis", "synthesis"]
+    assert confirmed.plan["planner"] == "rule-based"
+    assert approval["arguments"]["title"] == draft["title"]
+    assert approval["arguments"]["body"] == draft["body"]
+    assert approval["arguments"]["labels"] == draft["labels"]
+    assert decided["approval"]["status"] == "executed"
+    assert decided["output"]["title"] == draft["title"]
+    assert (tmp_path / "issues.json").exists()

@@ -14,7 +14,7 @@ from copilot.execution.executor import PlanExecutor
 from copilot.llm.base import LlmProvider
 from copilot.orchestrator import CopilotOrchestrator
 from copilot.planning.base import Planner
-from copilot.planning.llm_planner import FallbackPlanner, LlmPlanner
+from copilot.planning.llm_planner import ConfirmedWritePlanner, FallbackPlanner, LlmPlanner
 from copilot.planning.rule_planner import RuleBasedPlanner
 from copilot.planning.validator import PlanValidator
 from copilot.registry.config import McpServerConfig
@@ -103,9 +103,12 @@ def build_services(
     planner: Planner = rule_planner
     synthesizer: Synthesizer = TemplateSynthesizer()
     if llm is not None:
-        planner = FallbackPlanner(
-            LlmPlanner(llm, validator, max_corrections=settings.llm_plan_corrections),
+        planner = ConfirmedWritePlanner(
             rule_planner,
+            FallbackPlanner(
+                LlmPlanner(llm, validator, max_corrections=settings.llm_plan_corrections),
+                rule_planner,
+            ),
         )
         synthesizer = LlmSynthesizer(llm, TemplateSynthesizer(), find_instruction_like_text)
     executor = PlanExecutor(

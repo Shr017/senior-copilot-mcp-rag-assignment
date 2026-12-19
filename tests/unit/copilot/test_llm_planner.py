@@ -17,6 +17,7 @@ from copilot.planning.base import (
 )
 from copilot.planning.llm_planner import (
     SYSTEM_PROMPT,
+    ConfirmedWritePlanner,
     FallbackPlanner,
     LlmPlanner,
     build_user_prompt,
@@ -201,6 +202,9 @@ async def test_recall_needs_a_previous_answer(
         {"kind": "essay", "text": "Here is what I think."},
         {"kind": "clarification", "question": "  "},
         {"kind": "recall", "target": "everything"},
+        {"kind": "clarification", "question": "Which asset?", "suggestions": 5},
+        {"kind": "clarification", "question": "Which asset?", "suggestions": "try BFP-101"},
+        {"kind": "plan", "intent": "x", "goal": "y", "steps": 7},
     ],
 )
 async def test_malformed_replies_are_rejected(
@@ -270,3 +274,30 @@ async def test_fallback_planner_is_used_when_the_primary_fails(
     assert failed.assumptions[1] == "Last 30 days."
     assert worked == primary_plan
     assert clarified == Clarification("Which asset?")
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("Yes, create the issue", "deterministic"),
+        ("Go ahead and create it", "deterministic"),
+        ("Investigate the pump", "model"),
+    ],
+)
+async def test_confirming_a_drafted_write_never_goes_to_the_model(
+    toy_registry: ToolRegistry, message: str, expected: str
+) -> None:
+    class Named:
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+        async def plan(self, _context: PlanningContext) -> PlanningOutcome:
+            return Clarification(self.name)
+
+    router = ConfirmedWritePlanner(Named("deterministic"), Named("model"))
+
+    outcome = await router.plan(context(toy_registry, message))
+
+    assert isinstance(outcome, Clarification)
+    assert outcome.question == expected

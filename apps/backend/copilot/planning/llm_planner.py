@@ -32,6 +32,7 @@ from copilot.planning.base import (
     PlanningOutcome,
     Recall,
 )
+from copilot.planning.intents import Intent, classify
 from copilot.planning.validator import (
     RETRIEVAL_FILTER_KEYS,
     PlanValidationError,
@@ -97,7 +98,7 @@ relevant. Build its query from what earlier steps return (alarm names, asset typ
 a literal fallback_query.
 5. Tools marked "requires_approval": true change data. Plan one only when the user \
 explicitly asks to create or file something. Prefer the corresponding draft tool otherwise. \
-Never include an "approval" argument.
+Never include an "approval" argument, and never use for_each with such a tool.
 6. Use steps on more than one server when the request concerns more than one system, for \
 example alarms and maintenance history.
 7. Keep the plan as small as the request allows.
@@ -132,7 +133,9 @@ class LlmPlanner:
                 raise PlanningFailedError(f"language model failed: {error}") from error
             try:
                 return self._interpret(reply.content, context)
-            except (ValidationError, PlanValidationError, ValueError) as error:
+            except (ValidationError, PlanValidationError, ValueError, TypeError) as error:
+                # A TypeError means a field has a JSON type the plan cannot
+                # hold. Like the other rejections, the model may correct it.
                 problems = _describe(error)
                 logger.warning("llm_plan_rejected", attempt=attempt + 1, problems=problems)
                 messages += [
@@ -152,8 +155,10 @@ class LlmPlanner:
             question = str(content.get("question", "")).strip()
             if not question:
                 raise ValueError("a clarification needs a non-empty 'question'")
-            suggestions = [str(item) for item in content.get("suggestions") or []]
-            return Clarification(question, suggestions[:_MAX_SUGGESTIONS])
+            suggestions = content.get("suggestions") or []
+            if not isinstance(suggestions, list):
+                raise ValueError("'suggestions' must be a list of strings")
+            return Clarification(question, [str(item) for item in suggestions[:_MAX_SUGGESTIONS]])
         if kind == "recall":
             target = content.get("target")
             if context.conversation.last_run is None:
@@ -220,6 +225,27 @@ def _describe(error: Exception) -> str:
             for issue in error.errors(include_url=False, include_input=False)
         )
     return f"- {error}"
+
+
+class ConfirmedWritePlanner:
+    """Sends the confirmation of a drafted write to the deterministic planner.
+
+    When a person answers a draft with "yes, create it", what is filed has to
+    be the draft they saw, argument for argument. The rule-based planner
+    copies it from the stored run. A language model would have to reproduce
+    it from memory, and is not given it. Every other request goes to the
+    planner that is otherwise in charge.
+    """
+
+    def __init__(self, deterministic: Planner, otherwise: Planner) -> None:
+        self._deterministic = deterministic
+        self._otherwise = otherwise
+
+    async def plan(self, context: PlanningContext) -> PlanningOutcome:
+        """Return the outcome of whichever planner the request belongs to."""
+        if classify(context.message).intent is Intent.CONFIRM_WRITE:
+            return await self._deterministic.plan(context)
+        return await self._otherwise.plan(context)
 
 
 class FallbackPlanner:

@@ -12,6 +12,7 @@ from typing import Any
 
 import openai
 from openai import AsyncAzureOpenAI, AsyncOpenAI
+from openai.types.chat import ChatCompletion
 
 from copilot.llm.base import (
     LlmInvalidReplyError,
@@ -85,7 +86,17 @@ class OpenAiChatProvider:
             raise LlmRejectedError(
                 f"The language model rejected the request (HTTP {error.status_code})."
             ) from error
+        except openai.OpenAIError as error:
+            # Whatever else the SDK raises, for example a response it cannot
+            # parse, is a failure of the model call and is handled as one.
+            raise LlmInvalidReplyError(
+                f"The language model call failed ({type(error).__name__})."
+            ) from error
         latency_ms = round((time.perf_counter() - started) * _MILLISECONDS, 2)
+        if not isinstance(completion, ChatCompletion):
+            # A proxy or gateway in front of the model can answer 200 with a
+            # body of its own, which the SDK hands back unparsed.
+            raise LlmInvalidReplyError("The language model endpoint did not return a completion.")
 
         text = completion.choices[0].message.content if completion.choices else None
         usage = completion.usage
