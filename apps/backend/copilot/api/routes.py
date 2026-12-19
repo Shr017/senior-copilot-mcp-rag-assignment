@@ -24,7 +24,7 @@ from copilot.domain.events import RunEvent
 from copilot.orchestrator import new_conversation_id
 from copilot.planning.rule_planner import EXAMPLE_REQUESTS
 from opskit.logging import get_logger
-from opskit.tracing import TraceContext, new_request_id, new_trace_id
+from opskit.tracing import TraceContext, bind_trace, new_request_id, new_trace_id
 
 logger = get_logger(__name__)
 
@@ -186,9 +186,12 @@ async def decide_approval(
     approval_id: Identifier, body: DecisionRequest, services: ServicesDependency
 ) -> dict[str, Any]:
     """Approve or reject a pending write. Approval executes the write."""
-    trace = TraceContext(trace_id=new_trace_id(), request_id=new_request_id())
+    trace = TraceContext(
+        trace_id=new_trace_id(), request_id=new_request_id(), metadata_tag=approval_id
+    )
     try:
-        outcome = await services.approvals.decide(approval_id, body.decision, trace)
+        with bind_trace(trace):
+            outcome = await services.approvals.decide(approval_id, body.decision, trace)
     except ApprovalNotFoundError as error:
         raise ApiError(404, "The approval request does not exist.") from error
     except ApprovalStateError as error:

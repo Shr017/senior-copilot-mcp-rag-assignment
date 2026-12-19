@@ -135,6 +135,26 @@ def make_harness(
 
 
 @pytest.mark.anyio
+async def test_every_tool_call_of_a_run_is_tagged_with_the_run_identifier(
+    make_harness: Any, toy_registry: ToolRegistry, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tags: list[str | None] = []
+    call_tool = toy_registry.call_tool
+
+    async def recording(server: str, tool: str, arguments: Any, trace: Any, **options: Any) -> Any:
+        tags.append(trace.metadata_tag)
+        return await call_tool(server, tool, arguments, trace, **options)
+
+    monkeypatch.setattr(toy_registry, "call_tool", recording)
+    harness = make_harness(investigation())
+
+    record = await harness.turn("Investigate the pump")
+
+    assert len(tags) >= 3
+    assert set(tags) == {record.run_id}
+
+
+@pytest.mark.anyio
 async def test_turn_publishes_ordered_events_and_stores_the_run(make_harness: Any) -> None:
     harness = make_harness(investigation())
 

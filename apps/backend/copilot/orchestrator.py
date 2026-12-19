@@ -43,7 +43,7 @@ from copilot.registry.registry import ToolRegistry
 from copilot.store.sqlite_store import CopilotStore
 from copilot.synthesis.base import SynthesisRequest, Synthesizer
 from opskit.logging import get_logger
-from opskit.timeutil import parse_iso, utc_now
+from opskit.timeutil import elapsed_ms, parse_iso, utc_now
 from opskit.tracing import TraceContext, bind_trace, new_request_id, new_trace_id
 
 logger = get_logger(__name__)
@@ -56,7 +56,6 @@ CLOCK_FIELD = "reference_time"
 ASSET_SEARCH_TOOL = "search_assets"
 _RUN_PREFIX = "run-"
 _CONVERSATION_PREFIX = "conv-"
-_MILLISECONDS = 1000.0
 _RECENT_RUNS = 5
 _SYSTEM_CLOCK = "the alarm management system"
 _LOCAL_CLOCK = "the copilot's own clock, because the alarm system's clock was unavailable"
@@ -157,6 +156,10 @@ class CopilotOrchestrator:
             trace_id=new_trace_id(),
             request_id=new_request_id(),
             conversation_id=conversation_id,
+            # The run identifier travels with every tool call and reaches the
+            # source system as ``x-metadata-tag``, so its logs can be found
+            # from a run shown in the GUI.
+            metadata_tag=identifier,
         )
         emit = _Publisher(identifier, publish)
         started_at = utc_now()
@@ -172,7 +175,7 @@ class CopilotOrchestrator:
                 mode=self._mode,
                 status=status,
                 created_at=started_at,
-                duration_ms=round((time.perf_counter() - started) * _MILLISECONDS, 2),
+                duration_ms=elapsed_ms(started),
                 **fields,
             )
 
