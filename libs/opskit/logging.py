@@ -21,6 +21,7 @@ from opskit.tracing import current_trace
 
 _FIELDS_ATTRIBUTE: Final = "event_fields"
 _RESERVED_KEYS: Final = frozenset({"timestamp", "level", "service", "logger", "event"})
+_NOISY_LOGGERS: Final = ("httpx", "httpx2", "httpcore", "openai")
 
 
 class JsonLogFormatter(logging.Formatter):
@@ -104,6 +105,10 @@ def configure_logging(service: str, level: str = "INFO") -> None:
     root.handlers.clear()
     root.addHandler(handler)
     root.setLevel(level.upper())
+    # HTTP libraries log every request at INFO. The services already log each
+    # call once, with trace identifiers, so the duplicates are silenced.
+    for noisy in _NOISY_LOGGERS:
+        logging.getLogger(noisy).setLevel(logging.WARNING)
 
 
 def get_logger(name: str) -> EventLogger:

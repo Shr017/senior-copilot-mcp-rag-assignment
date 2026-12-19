@@ -1,0 +1,124 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python (format, lint, types, tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Formatting
+        run: uv run ruff format --check .
+      - name: Linting
+        run: uv run ruff check .
+      - name: Static analysis
+        run: uv run mypy
+      - name: Unit tests
+        run: uv run pytest tests/unit --cov --cov-report=
+      - name: MCP server and client tests
+        run: uv run pytest tests/unit/mcp_servers tests/unit/copilot/test_registry.py tests/unit/opskit/test_mcpkit_server.py tests/unit/opskit/test_mcpkit_http.py
+      - name: RAG tests
+        run: uv run pytest rag/tests --cov --cov-append --cov-report=
+      - name: Integration tests
+        run: uv run pytest tests/integration --cov --cov-append --cov-report=
+      - name: End-to-end tests
+        run: uv run pytest tests/e2e --cov --cov-append --cov-report=
+      - name: Coverage report
+        run: uv run coverage report --fail-under=90 && uv run coverage xml && uv run coverage html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-coverage
+          path: |
+            coverage.xml
+            htmlcov
+
+  dependency-audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Python dependencies
+        run: uv sync --frozen && uv run pip-audit
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: GUI runtime dependencies
+        working-directory: apps/frontend
+        run: npm ci && npm audit --omit=dev
+
+  frontend:
+    name: GUI (lint, types, tests, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/frontend/package-lock.json
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test -- --run
+      - run: npm run build
+
+  api-contract:
+    name: Alarm API contract (Postman collections)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Start the simulator
+        run: |
+          uv sync --frozen --no-dev
+          uv run python -m alarm_simulator &
+          for attempt in $(seq 1 30); do
+            curl --silent --fail http://127.0.0.1:8000/health && break
+            sleep 1
+          done
+      - name: Run the reference collections with newman
+        run: sh scripts/run_postman.sh http://127.0.0.1:8000
+
+  compose:
+    name: Docker Compose build and smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start
+        run: docker compose up --build --detach --wait --wait-timeout 600
+      - name: Acceptance scenario against the composed system
+        run: python3 scripts/smoke_test.py http://127.0.0.1:8080
+      - name: GUI is served
+        run: curl --silent --fail http://127.0.0.1:3000/ > /dev/null
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail 200
+      - name: Stop
+        if: always()
+        run: docker compose down --volumes
