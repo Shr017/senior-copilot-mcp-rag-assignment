@@ -8,7 +8,8 @@ from opskit.mcpkit.runner import run
 def main() -> None:
     """Read settings from the environment and serve until stopped."""
     settings = AlarmMcpSettings()
-    run(build_server(build_api_client(settings)), settings)
+    client = build_api_client(settings)
+    run(build_server(client), settings, on_shutdown=client.aclose)
 
 
 if __name__ == "__main__":

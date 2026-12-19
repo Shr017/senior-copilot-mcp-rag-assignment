@@ -103,6 +103,23 @@ def test_http_transport_refuses_to_start_without_a_token() -> None:
         create_http_app(tool_server, auth_token="", host="127.0.0.1")
 
 
+def test_the_shutdown_hook_runs_once_when_the_application_stops() -> None:
+    closed: list[str] = []
+
+    async def close() -> None:
+        closed.append("closed")
+
+    app = create_http_app(
+        McpToolServer("s", "1", "", []), auth_token=TOKEN, host="127.0.0.1", on_shutdown=close
+    )
+
+    with serve_in_thread(app) as url:
+        assert httpx.get(f"{url}/health").status_code == 200
+        assert closed == []
+
+    assert closed == ["closed"]
+
+
 def test_transport_flag_overrides_the_configured_default() -> None:
     assert parse_transport_override([], "http") == "http"
     assert parse_transport_override(["--transport", "stdio"], "http") == "stdio"

@@ -8,8 +8,9 @@ from opskit.mcpkit.runner import run
 def main() -> None:
     """Read settings from the environment and serve until stopped."""
     settings = IssuesMcpSettings()
-    server = build_server(build_tracker(settings), settings.approval_signing_key.get_secret_value())
-    run(server, settings)
+    tracker = build_tracker(settings)
+    server = build_server(tracker, settings.approval_signing_key.get_secret_value())
+    run(server, settings, on_shutdown=tracker.aclose)
 
 
 if __name__ == "__main__":

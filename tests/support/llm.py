@@ -19,6 +19,7 @@ class ScriptedLlm:
     def __init__(self, *replies: dict[str, Any] | LlmError) -> None:
         self._replies = list(replies)
         self.calls: list[tuple[str, list[LlmMessage]]] = []
+        self.closed = False
 
     async def complete_json(self, messages: Sequence[LlmMessage], *, purpose: str) -> LlmReply:
         """Return the next scripted reply."""
@@ -29,6 +30,10 @@ class ScriptedLlm:
         if isinstance(reply, LlmError):
             raise reply
         return LlmReply(content=reply, model=self.model, latency_ms=1.0)
+
+    async def aclose(self) -> None:
+        """Record that the provider was closed."""
+        self.closed = True
 
     def prompt(self, index: int = -1) -> str:
         """Return the user prompt of one recorded call."""

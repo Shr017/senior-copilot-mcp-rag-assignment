@@ -107,6 +107,8 @@ def create_app(
                 yield
                 run_tasks.cancel_scope.cancel()
         finally:
+            if services.llm is not None:
+                await services.llm.aclose()
             services.store.close()
 
     app = FastAPI(

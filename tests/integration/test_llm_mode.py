@@ -267,3 +267,11 @@ def test_confirming_a_draft_files_exactly_what_was_drafted_without_asking_the_mo
     assert decided["approval"]["status"] == "executed"
     assert decided["output"]["title"] == draft["title"]
     assert (tmp_path / "issues.json").exists()
+
+
+def test_the_model_client_is_closed_when_the_backend_stops(backend: Any) -> None:
+    llm = ScriptedLlm()
+    with backend(llm=llm):
+        assert not llm.closed
+
+    assert llm.closed

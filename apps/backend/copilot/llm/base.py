@@ -80,3 +80,7 @@ class LlmProvider(Protocol):
             LlmError: If the call fails or the reply is not a JSON object.
         """
         ...
+
+    async def aclose(self) -> None:
+        """Release the provider's connections. Called once at shutdown."""
+        ...

@@ -117,6 +117,10 @@ class OpenAiChatProvider:
             completion_tokens=usage.completion_tokens if usage else None,
         )
 
+    async def aclose(self) -> None:
+        """Close the HTTP connections of the SDK client."""
+        await self._client.close()
+
 
 def _parse_object(text: str | None) -> dict[str, Any]:
     if not text:

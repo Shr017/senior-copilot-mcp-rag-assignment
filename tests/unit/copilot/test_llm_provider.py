@@ -175,6 +175,17 @@ async def test_client_errors_are_rejections_that_do_not_leak_the_key(status: int
     assert API_KEY not in str(raised.value)
 
 
+@pytest.mark.anyio
+async def test_closing_the_provider_closes_its_http_client() -> None:
+    client = AsyncOpenAI(api_key=API_KEY, base_url="https://llm.test/v1", max_retries=0)
+    provider = OpenAiChatProvider(client, name="openai", model="test-model", temperature=None)
+    assert not client.is_closed()
+
+    await provider.aclose()
+
+    assert client.is_closed()
+
+
 def test_offline_mode_has_no_provider() -> None:
     assert build_llm_provider(settings(llm_provider="offline")) is None
 

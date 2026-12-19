@@ -5,17 +5,23 @@ The MCP endpoint is served at ``/mcp`` behind bearer authentication. A
 process without holding a credential.
 
 The transport runs stateless with JSON responses: each tool call is one HTTP
-request and one HTTP response. No session lives in server memory, so any
-replica can answer any call and a restarted server needs no reconnection.
+request and one HTTP response. No session lives in server memory, so a
+restarted server needs no reconnection and any replica can answer a read.
+Write tools are the exception to the second point: the record of spent
+approval tokens is kept by the server that verified them, so replicas of a
+server with write tools must share that record before they are scaled out.
 """
 
 import hmac
-from collections.abc import Awaitable, Callable, MutableMapping
+from collections.abc import AsyncIterator, Awaitable, Callable, MutableMapping
+from contextlib import asynccontextmanager
 from typing import Any
 
+from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
+from starlette.types import Lifespan
 
 from opskit.logging import get_logger
 from opskit.mcpkit.server import McpToolServer
@@ -33,6 +39,7 @@ type Message = MutableMapping[str, Any]
 type Receive = Callable[[], Awaitable[Message]]
 type Send = Callable[[Message], Awaitable[None]]
 type AsgiApp = Callable[[Scope, Receive, Send], Awaitable[None]]
+type ShutdownHook = Callable[[], Awaitable[None]]
 
 
 class BearerAuthMiddleware:
@@ -76,7 +83,13 @@ class BearerAuthMiddleware:
         await response(scope, receive, send)
 
 
-def create_http_app(tool_server: McpToolServer, *, auth_token: str, host: str) -> AsgiApp:
+def create_http_app(
+    tool_server: McpToolServer,
+    *,
+    auth_token: str,
+    host: str,
+    on_shutdown: ShutdownHook | None = None,
+) -> AsgiApp:
     """Return the ASGI application that serves ``tool_server`` over HTTP.
 
     Args:
@@ -84,6 +97,8 @@ def create_http_app(tool_server: McpToolServer, *, auth_token: str, host: str) -
         auth_token: The bearer token every MCP request must carry.
         host: The bind address. The SDK enables DNS-rebinding protection when
             this is a loopback address.
+        on_shutdown: Awaited once when the application stops, after the last
+            request. A server closes its connections and files here.
     """
 
     async def health(_request: Request) -> Response:
@@ -103,4 +118,22 @@ def create_http_app(tool_server: McpToolServer, *, auth_token: str, host: str) -
         host=host,
         custom_starlette_routes=[Route(HEALTH_PATH, health, methods=["GET"])],
     )
+    if on_shutdown is not None:
+        application.router.lifespan_context = _with_shutdown(
+            application.router.lifespan_context, on_shutdown
+        )
     return BearerAuthMiddleware(application, auth_token, frozenset({HEALTH_PATH}))
+
+
+def _with_shutdown(serving: Lifespan[Starlette], on_shutdown: ShutdownHook) -> Lifespan[Starlette]:
+    """Return a lifespan that runs ``on_shutdown`` after ``serving`` has ended."""
+
+    @asynccontextmanager
+    async def lifespan(application: Starlette) -> AsyncIterator[None]:
+        try:
+            async with serving(application):
+                yield
+        finally:
+            await on_shutdown()
+
+    return lifespan
