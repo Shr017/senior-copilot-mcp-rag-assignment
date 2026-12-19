@@ -47,6 +47,26 @@ describe('ToolsView', () => {
     expect(write).toHaveTextContent('Requires approval');
   });
 
+  it('tells a tool that stores a request apart from a write to plant data', () => {
+    const [alarm] = servers;
+    if (alarm === undefined || alarm.tools[0] === undefined) {
+      throw new Error('The catalogue fixture has no alarm tool');
+    }
+    const registering = {
+      ...alarm.tools[0],
+      name: 'generate_kpi_calculation',
+      read_only: false,
+      requires_approval: false,
+    };
+    renderView({ status: 'ready', data: [{ ...alarm, tools: [registering] }] });
+
+    const tool = screen.getByText('generate_kpi_calculation').closest('li');
+
+    expect(tool).toHaveTextContent('Stores a request, not retried');
+    expect(tool).not.toHaveTextContent('Read-only');
+    expect(tool).not.toHaveTextContent('Requires approval');
+  });
+
   it('opens the input and the output schema of a tool', async () => {
     renderView({ status: 'ready', data: servers });
     const tool = screen.getByText('get_alarm_summary').closest('li');
