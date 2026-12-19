@@ -194,3 +194,10 @@ pre,
     animation-iteration-count: 1 !important;
   }
 }
+
+/* The page shown when rendering itself failed. */
+.error-boundary {
+  max-width: 44rem;
+  margin: var(--space-8, 4rem) auto;
+  padding: 0 var(--space-4, 1rem);
+}
