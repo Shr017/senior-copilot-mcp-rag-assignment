@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { RunRecord } from './api/types';
@@ -26,6 +26,11 @@ function startApp(routes: Record<string, RouteHandler> = {}) {
   const fetchStub = stubBackend({ ...baseRoutes, ...routes });
   render(<App />);
   return fetchStub;
+}
+
+function startAppWithHandle(routes: Record<string, RouteHandler> = {}) {
+  stubBackend({ ...baseRoutes, ...routes });
+  return render(<App />);
 }
 
 function bodyOfCall(fetchStub: ReturnType<typeof stubBackend>, route: string, index = 0): unknown {
@@ -60,6 +65,81 @@ describe('the header', () => {
     startApp({ 'GET /api/config': () => jsonResponse(llmConfig) });
 
     expect(await screen.findByText('Model: gpt-4.1-mini')).toBeInTheDocument();
+  });
+});
+
+describe('the colour theme', () => {
+  function stubSystemTheme(dark: boolean): void {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: dark && query === '(prefers-color-scheme: dark)',
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+  }
+
+  it('follows the operating system until the reader chooses', () => {
+    stubSystemTheme(true);
+    startApp();
+
+    expect(screen.getByRole('button', { name: 'Switch to the light theme' })).toBeInTheDocument();
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+  });
+
+  it('follows a change of the system theme while no choice was made', () => {
+    let dark = false;
+    const listeners = new Set<() => void>();
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        get matches() {
+          return dark;
+        },
+        media: query,
+        addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+        removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+      })),
+    );
+    const { unmount } = startAppWithHandle();
+
+    expect(screen.getByRole('button', { name: 'Switch to the dark theme' })).toBeInTheDocument();
+
+    act(() => {
+      dark = true;
+      listeners.forEach((listener) => listener());
+    });
+
+    expect(screen.getByRole('button', { name: 'Switch to the light theme' })).toBeInTheDocument();
+
+    unmount();
+    expect(listeners.size).toBe(0);
+  });
+
+  it('switches the theme and remembers the choice', async () => {
+    startApp();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Switch to the dark theme' }));
+
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(window.localStorage.getItem('operations-copilot.theme')).toBe('dark');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Switch to the light theme' }));
+
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(window.localStorage.getItem('operations-copilot.theme')).toBe('light');
+    expect(screen.getByRole('button', { name: 'Switch to the dark theme' })).toBeInTheDocument();
+  });
+
+  it('starts in the theme chosen on an earlier visit, whatever the system prefers', () => {
+    window.localStorage.setItem('operations-copilot.theme', 'light');
+    stubSystemTheme(true);
+    startApp();
+
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(screen.getByRole('button', { name: 'Switch to the dark theme' })).toBeInTheDocument();
   });
 });
 

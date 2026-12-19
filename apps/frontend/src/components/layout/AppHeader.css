@@ -1,45 +1,87 @@
+/* The header is dark in both themes and frames the working area below it. */
+
 .app-header {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-5);
   align-items: center;
+  min-height: 3.5rem;
   padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--color-border-strong);
-  background: var(--color-surface);
+  border-bottom: 1px solid var(--chrome-border);
+  background: var(--chrome-bg);
+  color: var(--chrome-text);
+}
+
+.app-header :focus-visible {
+  outline-color: var(--color-accent-bright);
+}
+
+.app-header__brand {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.brand-mark {
+  flex: none;
+}
+
+.brand-mark__plate {
+  fill: var(--chrome-raised);
+  stroke: var(--chrome-border);
+}
+
+.brand-mark__trace {
+  stroke: var(--color-accent-bright);
+}
+
+.brand-mark__lamp {
+  fill: var(--color-accent-bright);
 }
 
 .app-header__name {
-  font-size: var(--text-lg);
+  font-size: 1.125rem;
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
 }
+
+.app-header__name-second {
+  color: var(--chrome-text-muted);
+  font-weight: 500;
+}
+
+/* The views: a segmented control on the dark header. */
 
 .app-header__views {
   display: flex;
-  gap: var(--space-1);
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--chrome-border);
+  border-radius: var(--radius-md);
 }
 
 .app-header__view {
-  min-height: var(--control-height);
-  padding: var(--space-1) var(--space-3);
+  min-height: 1.875rem;
+  padding: 0 var(--space-3);
   border: 0;
-  border-bottom: 2px solid transparent;
+  border-radius: 7px;
   background: none;
-  color: var(--color-text-muted);
+  color: var(--chrome-text-muted);
   font-size: var(--text-sm);
   font-weight: 600;
   transition:
-    color var(--transition-fast),
-    border-color var(--transition-fast);
+    background-color var(--transition-fast),
+    color var(--transition-fast);
 }
 
 .app-header__view:hover {
-  color: var(--color-text);
+  color: var(--chrome-text);
 }
 
 .app-header__view[aria-current='page'] {
-  border-bottom-color: var(--color-accent);
-  color: var(--color-accent-strong);
+  background: var(--chrome-raised);
+  color: var(--color-accent-bright);
 }
 
 .app-header__status {
@@ -48,4 +90,59 @@
   gap: var(--space-2) var(--space-3);
   align-items: center;
   margin-left: auto;
+}
+
+/* On the header a badge is drawn in the header's own colours. */
+.app-header__status .badge {
+  border-color: var(--chrome-border);
+  border-radius: var(--radius-full);
+  background: var(--chrome-raised);
+  color: var(--chrome-text-muted);
+}
+
+.app-header__theme,
+.app-header__new {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-height);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.app-header__theme {
+  width: var(--control-height);
+  padding: 0;
+  border: 1px solid var(--chrome-border);
+  background: none;
+  color: var(--chrome-text-muted);
+}
+
+.app-header__theme:hover {
+  background: var(--chrome-raised);
+  color: var(--chrome-text);
+}
+
+.app-header__new {
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-accent-bright);
+  background: var(--color-accent-bright);
+  color: var(--color-ink);
+}
+
+.app-header__new:hover {
+  border-color: var(--chrome-text);
+  background: var(--chrome-text);
+}
+
+@media (max-width: 47.99rem) {
+  .app-header__view {
+    min-height: var(--touch-target);
+  }
 }

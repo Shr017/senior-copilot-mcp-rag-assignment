@@ -1,44 +1,54 @@
 /*
- * Tones: a class sets the pair of colours that badges, graph nodes and
- * timeline bars draw with. Each tone maps to one step-state colour.
+ * Tones: a class sets the three colours that badges, graph nodes and
+ * timeline bars draw with. Each tone maps to one step-state colour: the
+ * colour for text and icons, the tint for backgrounds, and the solid for
+ * lamps and bars.
  */
 
 .tone-neutral {
   --tone: var(--color-pending);
   --tone-tint: var(--color-pending-tint);
+  --tone-solid: var(--color-pending-solid);
 }
 
 .tone-info {
   --tone: var(--color-running);
   --tone-tint: var(--color-running-tint);
+  --tone-solid: var(--color-running-solid);
 }
 
 .tone-warning {
   --tone: var(--color-retrying);
   --tone-tint: var(--color-retrying-tint);
+  --tone-solid: var(--color-retrying-solid);
 }
 
 .tone-success {
   --tone: var(--color-completed);
   --tone-tint: var(--color-completed-tint);
+  --tone-solid: var(--color-completed-solid);
 }
 
 .tone-danger {
   --tone: var(--color-failed);
   --tone-tint: var(--color-failed-tint);
+  --tone-solid: var(--color-failed-solid);
 }
 
 .tone-muted {
   --tone: var(--color-skipped);
   --tone-tint: var(--color-skipped-tint);
+  --tone-solid: var(--color-skipped-solid);
 }
 
 .tone-attention {
   --tone: var(--color-awaiting);
   --tone-tint: var(--color-awaiting-tint);
+  --tone-solid: var(--color-awaiting-solid);
 }
 
 .tone-critical {
   --tone: var(--color-rejected);
   --tone-tint: var(--color-rejected-tint);
+  --tone-solid: var(--color-rejected-solid);
 }

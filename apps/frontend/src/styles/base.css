@@ -10,6 +10,7 @@
 }
 
 html {
+  scrollbar-color: var(--color-border-strong) transparent;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -20,6 +21,12 @@ body {
   font-family: var(--font-sans);
   font-size: var(--text-base);
   line-height: var(--leading-normal);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: color-mix(in oklch, var(--color-accent) 30%, transparent);
 }
 
 h1,
@@ -49,21 +56,34 @@ h4 {
 }
 
 h2 {
-  font-size: var(--text-lg);
-  font-weight: 650;
+  font-size: var(--text-xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 h3 {
   font-size: var(--text-base);
-  font-weight: 650;
+  font-weight: 700;
+  letter-spacing: -0.005em;
 }
 
+/* A section label: small capitals followed by a rule to the edge. */
 h4 {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
   color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  font-weight: 650;
-  letter-spacing: 0.04em;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
+}
+
+h4::after {
+  flex: 1;
+  height: 1px;
+  background: var(--color-border);
+  content: '';
 }
 
 button,
@@ -91,6 +111,7 @@ pre,
 .mono {
   font-family: var(--font-mono);
   font-size: var(--text-sm);
+  font-variant-ligatures: none;
 }
 
 .muted {
@@ -121,20 +142,30 @@ pre,
   padding: var(--space-1) var(--space-3);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
-  background: var(--color-surface);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-1);
   font-size: var(--text-sm);
   font-weight: 600;
   transition:
     background-color var(--transition-fast),
-    border-color var(--transition-fast);
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast);
 }
 
 .button:hover:not(:disabled) {
+  border-color: var(--color-text-muted);
   background: var(--color-sunken);
+}
+
+.button:active:not(:disabled) {
+  box-shadow: none;
+  transform: translateY(1px);
 }
 
 .button:disabled {
   border-color: var(--color-border);
+  box-shadow: none;
   color: var(--color-text-muted);
 }
 
@@ -156,6 +187,7 @@ pre,
 .button--quiet {
   border-color: transparent;
   background: transparent;
+  box-shadow: none;
 }
 
 /* Label and value pairs, used wherever a record is shown field by field. */
@@ -173,6 +205,22 @@ pre,
 
 .fields dd {
   overflow-wrap: anywhere;
+}
+
+/*
+ * Something that has just appeared rises into place. Used where new content
+ * arrives while the reader watches: a step, an answer, a decision.
+ */
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.rise-in {
+  animation: rise-in 320ms var(--ease-out) backwards;
 }
 
 /* Touch targets on narrow screens are at least 44 pixels in both directions. */
@@ -198,6 +246,6 @@ pre,
 /* The page shown when rendering itself failed. */
 .error-boundary {
   max-width: 44rem;
-  margin: var(--space-8, 4rem) auto;
-  padding: 0 var(--space-4, 1rem);
+  margin: var(--space-7) auto;
+  padding: 0 var(--space-4);
 }

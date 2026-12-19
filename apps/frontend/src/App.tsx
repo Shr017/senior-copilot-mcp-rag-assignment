@@ -15,6 +15,7 @@ import { ToolsView } from './components/tools/ToolsView';
 import { useCopilot } from './hooks/useCopilot';
 import { useResource } from './hooks/useResource';
 import { useReveal } from './hooks/useReveal';
+import { useTheme } from './hooks/useTheme';
 import { resolveCitation } from './lib/citations';
 import {
   NO_SELECTION,
@@ -30,6 +31,7 @@ export function App() {
   const config = useResource(fetchConfig);
   const servers = useResource(fetchServers);
   const copilot = useCopilot(config.reload);
+  const { theme, toggleTheme } = useTheme();
   const [view, setView] = useState<AppView>('investigation');
   const [region, setRegion] = useState<Region>('chat');
   const [selection, setSelection] = useState<Selection>(NO_SELECTION);
@@ -74,7 +76,9 @@ export function App() {
       <AppHeader
         config={config.resource}
         view={view}
+        theme={theme}
         onViewChange={setView}
+        onThemeToggle={toggleTheme}
         onNewConversation={handleNewConversation}
       />
       {config.resource.status === 'error' && (
