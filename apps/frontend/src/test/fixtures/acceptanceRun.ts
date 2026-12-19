@@ -211,6 +211,7 @@ export const evidence: EvidenceBundle = {
   quarantined,
   conflicts,
   gaps: [],
+  awaiting_approval: [],
   retrieval_confidence: 'high',
   retrieval_query: 'pump Low Suction Pressure operating procedure',
 };

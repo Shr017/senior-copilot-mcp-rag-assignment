@@ -349,7 +349,7 @@ describe('a stored conversation', () => {
     };
     startApp({
       [`GET /api/conversations/${CONVERSATION_ID}`]: () =>
-        jsonResponse({ conversation_id: CONVERSATION_ID, runs: [record] }),
+        jsonResponse({ conversation_id: CONVERSATION_ID, runs: [record], approvals: [] }),
     });
 
     const chat = screen.getByRole('region', { name: 'Chat' });

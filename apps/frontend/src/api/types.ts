@@ -162,6 +162,8 @@ export interface EvidenceBundle {
   quarantined: DocumentEvidence[];
   conflicts: Conflict[];
   gaps: string[];
+  /** Writes that wait for approval, each as 'server.tool'. */
+  awaiting_approval: string[];
   retrieval_confidence: RetrievalConfidence | null;
   retrieval_query: string | null;
 }
@@ -202,7 +204,13 @@ export interface Answer {
 
 // --- approval.py ------------------------------------------------------------
 
-export type ApprovalStatus = 'pending' | 'executed' | 'rejected' | 'failed' | 'expired';
+/**
+ * `executing` is recorded before an approved write is sent. A request that
+ * stays in that state was interrupted before its result could be recorded;
+ * the backend never sends it again by itself.
+ */
+export type ApprovalStatus =
+  'pending' | 'executing' | 'executed' | 'rejected' | 'failed' | 'expired';
 export type ApprovalDecision = 'approve' | 'reject';
 
 export interface ApprovalRequest {
@@ -283,6 +291,8 @@ export interface ServersResponse {
 export interface ConversationResponse {
   conversation_id: string;
   runs: RunRecord[];
+  /** The approvals the runs asked for, as they stand now. */
+  approvals: ApprovalRequest[];
 }
 
 export interface ApprovalOutcome {
@@ -290,6 +300,8 @@ export interface ApprovalOutcome {
   step: StepRun | null;
   output: unknown;
   error: StepError | null;
+  /** What the run still lacks after the decision; null if the run is not stored. */
+  gaps: string[] | null;
 }
 
 export interface DocumentSummary {

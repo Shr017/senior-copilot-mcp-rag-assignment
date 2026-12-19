@@ -1,5 +1,6 @@
 // What became of a write after the decision: executed with its result,
-// rejected, failed with the error, or expired without a decision.
+// rejected, failed with the error, expired without a decision, or sent without
+// a recorded result.
 
 import { formatTimestamp } from '../../lib/format';
 import type { ApprovalView } from '../../state/runState';
@@ -16,6 +17,18 @@ export function ApprovalOutcome({ view }: ApprovalOutcomeProps) {
   switch (approval.status) {
     case 'pending':
       return null;
+    case 'executing':
+      return (
+        <div className="approval__outcome">
+          <p>
+            <Badge tone="attention" icon="clock">
+              Result unknown
+            </Badge>{' '}
+            The write was approved and sent, but its result was not recorded. It is not sent again.
+            Check {approval.server} before asking the copilot to repeat it.
+          </p>
+        </div>
+      );
     case 'executed':
       return (
         <div className="approval__outcome">

@@ -67,6 +67,7 @@ function emptyEvidence(fields: Partial<EvidenceBundle> = {}): EvidenceBundle {
     quarantined: [],
     conflicts: [],
     gaps: [],
+    awaiting_approval: [],
     retrieval_confidence: null,
     retrieval_query: null,
     ...fields,
@@ -275,7 +276,15 @@ export const approvalEvents: RunEvent[] = sequence(
     { type: 'step_started', data: { step_id: 'issue', attempt: 1, arguments: {} } },
     { type: 'step_completed', data: { step: draftedStep } },
     { type: 'approval_required', data: { approval, step: awaitingStep } },
-    { type: 'evidence_ready', data: { evidence: emptyEvidence() } },
+    {
+      type: 'evidence_ready',
+      data: {
+        evidence: emptyEvidence({
+          gaps: ['issue-tracker.create_issue changes data and is waiting for your approval.'],
+          awaiting_approval: ['issue-tracker.create_issue'],
+        }),
+      },
+    },
     { type: 'answer_completed', data: { answer: draftAnswer, steps: [draftedStep, awaitingStep] } },
   ],
   APPROVAL_RUN_ID,
@@ -301,6 +310,7 @@ export const executedOutcome: ApprovalOutcome = {
   },
   output: { issue_number: 42, url: 'https://github.com/example/plant-ops/issues/42' },
   error: null,
+  gaps: [],
 };
 
 export const rejectedOutcome: ApprovalOutcome = {
@@ -308,6 +318,7 @@ export const rejectedOutcome: ApprovalOutcome = {
   step: { ...awaitingStep, status: 'rejected' },
   output: null,
   error: null,
+  gaps: ['issue-tracker.create_issue was rejected and not carried out.'],
 };
 
 const approvalInvalid: StepError = {
@@ -323,6 +334,9 @@ export const failedOutcome: ApprovalOutcome = {
   step: { ...awaitingStep, status: 'failed', error: approvalInvalid, attempts: 1 },
   output: null,
   error: approvalInvalid,
+  gaps: [
+    'issue-tracker.create_issue failed (APPROVAL_INVALID): The approval token does not match the arguments.',
+  ],
 };
 
 // --- A clarification ----------------------------------------------------------

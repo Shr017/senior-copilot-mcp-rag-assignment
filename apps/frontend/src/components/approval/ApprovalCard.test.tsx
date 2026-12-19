@@ -115,6 +115,14 @@ describe('ApprovalCard', () => {
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
   });
 
+  it('says that the result of a sent write is unknown and offers no second attempt', () => {
+    renderCard({ ...pending, approval: { ...approval, status: 'executing' } }, true);
+
+    expect(screen.getByText('Result unknown')).toBeInTheDocument();
+    expect(screen.getByText(/It is not sent again\./)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+  });
+
   it('keeps the buttons after a decision that could not be delivered', () => {
     renderCard({ ...pending, requestError: 'The copilot backend cannot be reached.' }, true);
 

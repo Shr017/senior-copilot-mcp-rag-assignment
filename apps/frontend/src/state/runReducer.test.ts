@@ -152,6 +152,38 @@ describe('approval', () => {
     expect(state.runs[scenarios.APPROVAL_RUN_ID]?.steps.create?.step.status).toBe('completed');
   });
 
+  it('no longer reports a write as waiting once it was carried out', () => {
+    const before = finished.runs[scenarios.APPROVAL_RUN_ID]?.evidence;
+    const state = runReducer(finished, {
+      type: 'approval_decided',
+      outcome: scenarios.executedOutcome,
+    });
+    const after = state.runs[scenarios.APPROVAL_RUN_ID]?.evidence;
+
+    expect(before?.gaps).toHaveLength(1);
+    expect(before?.awaiting_approval).toEqual(['issue-tracker.create_issue']);
+    expect(after?.gaps).toEqual([]);
+    expect(after?.awaiting_approval).toEqual([]);
+  });
+
+  it('replaces the gap of a rejected write and keeps the gaps when none are reported', () => {
+    const rejected = runReducer(finished, {
+      type: 'approval_decided',
+      outcome: scenarios.rejectedOutcome,
+    });
+    const unknown = runReducer(finished, {
+      type: 'approval_decided',
+      outcome: { ...scenarios.executedOutcome, gaps: null },
+    });
+
+    expect(rejected.runs[scenarios.APPROVAL_RUN_ID]?.evidence?.gaps).toEqual([
+      'issue-tracker.create_issue was rejected and not carried out.',
+    ]);
+    expect(unknown.runs[scenarios.APPROVAL_RUN_ID]?.evidence?.gaps).toEqual(
+      finished.runs[scenarios.APPROVAL_RUN_ID]?.evidence?.gaps,
+    );
+  });
+
   it('records a rejection and a failed write', () => {
     const rejected = runReducer(finished, {
       type: 'approval_decided',
@@ -178,6 +210,7 @@ describe('approval', () => {
           approvalId: scenarios.APPROVAL_ID,
           message: 'The copilot backend cannot be reached.',
           at: scenarios.approval.created_at,
+          status: null,
         },
       ],
       finished,
@@ -196,9 +229,26 @@ describe('approval', () => {
       approvalId: scenarios.APPROVAL_ID,
       message: 'The approval cannot be decided: approval has expired; ask the copilot again.',
       at: scenarios.approval.expires_at,
+      status: null,
     });
 
     expect(state.approvals[scenarios.APPROVAL_ID]?.approval.status).toBe('expired');
+  });
+
+  it('takes the state of a refused request from the backend when it names one', () => {
+    const state = runReducer(finished, {
+      type: 'approval_request_failed',
+      approvalId: scenarios.APPROVAL_ID,
+      message: 'The approval cannot be decided: approval is already executed.',
+      at: scenarios.approval.created_at,
+      status: 'executed',
+    });
+
+    expect(state.approvals[scenarios.APPROVAL_ID]).toMatchObject({
+      approval: { status: 'executed' },
+      submitting: false,
+      requestError: 'The approval cannot be decided: approval is already executed.',
+    });
   });
 
   it('ignores actions for an approval it does not know', () => {
@@ -388,6 +438,7 @@ describe('the conversation', () => {
       type: 'conversation_restored',
       conversationId: CONVERSATION_ID,
       records: [record],
+      approvals: [],
     });
 
     expect(state.conversationId).toBe(CONVERSATION_ID);
@@ -399,6 +450,25 @@ describe('the conversation', () => {
       status: 'completed',
       answer: acceptance.answer,
       stepOrder: acceptance.plan.steps.map((step) => step.id),
+    });
+  });
+
+  it('restores the approvals of the conversation, so a waiting write can still be decided', () => {
+    const state = runReducer(INITIAL_STATE, {
+      type: 'conversation_restored',
+      conversationId: CONVERSATION_ID,
+      records: [record],
+      approvals: [scenarios.approval],
+    });
+
+    expect(state.approvals).toEqual({
+      [scenarios.APPROVAL_ID]: {
+        approval: scenarios.approval,
+        submitting: false,
+        output: null,
+        error: null,
+        requestError: null,
+      },
     });
   });
 
@@ -414,6 +484,7 @@ describe('the conversation', () => {
       type: 'conversation_restored',
       conversationId: CONVERSATION_ID,
       records: [failed],
+      approvals: [],
     });
 
     expect(state.runs[RUN_ID]).toMatchObject({
@@ -429,6 +500,7 @@ describe('the conversation', () => {
       type: 'conversation_restored',
       conversationId: 'conv-other',
       records: [],
+      approvals: [],
     });
 
     expect(next).toBe(state);

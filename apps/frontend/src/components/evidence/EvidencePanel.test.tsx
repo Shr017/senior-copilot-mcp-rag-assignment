@@ -150,6 +150,7 @@ describe('EvidencePanel', () => {
       quarantined: [],
       conflicts: [],
       gaps: [],
+      awaiting_approval: [],
       retrieval_confidence: null,
       retrieval_query: null,
     };

@@ -6,7 +6,8 @@ import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { streamChat } from '../api/chatStream';
 import { ApiError, describeError, fetchConversation, postApprovalDecision } from '../api/client';
 import type { RunEvent } from '../api/events';
-import type { ApprovalDecision } from '../api/types';
+import type { ApprovalDecision, ApprovalStatus } from '../api/types';
+import { isRecord } from '../lib/guards';
 import {
   clearConversationId,
   readConversationId,
@@ -18,6 +19,24 @@ import { INITIAL_STATE, type CopilotState } from '../state/runState';
 const CLIENT_ERROR_MIN = 400;
 const CLIENT_ERROR_MAX = 499;
 const STREAM_ENDED_EARLY = 'The connection closed before the run finished.';
+
+const APPROVAL_STATUSES: readonly ApprovalStatus[] = [
+  'pending',
+  'executing',
+  'executed',
+  'rejected',
+  'failed',
+  'expired',
+];
+
+/** Read the state of the approval request from a refused decision, if the backend named it. */
+export function reportedApprovalStatus(error: unknown): ApprovalStatus | null {
+  if (!(error instanceof ApiError) || !isRecord(error.details)) {
+    return null;
+  }
+  const reported = error.details.approval_status;
+  return APPROVAL_STATUSES.find((status) => status === reported) ?? null;
+}
 
 export interface Copilot {
   state: CopilotState;
@@ -52,6 +71,7 @@ export function useCopilot(onStreamFailure: () => void): Copilot {
           type: 'conversation_restored',
           conversationId: conversation.conversation_id,
           records: conversation.runs,
+          approvals: conversation.approvals,
         });
       },
       (error: unknown) => {
@@ -120,6 +140,7 @@ export function useCopilot(onStreamFailure: () => void): Copilot {
           approvalId,
           message: describeError(error),
           at: new Date().toISOString(),
+          status: reportedApprovalStatus(error),
         });
       },
     );

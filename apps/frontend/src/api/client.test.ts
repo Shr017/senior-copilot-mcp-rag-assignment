@@ -114,7 +114,7 @@ describe('API client', () => {
   });
 
   it('requests a conversation by its identifier', async () => {
-    const conversation = { conversation_id: 'conv-1', runs: [] };
+    const conversation = { conversation_id: 'conv-1', runs: [], approvals: [] };
     stubBackend({ 'GET /api/conversations/conv-1': () => jsonResponse(conversation) });
 
     await expect(fetchConversation('conv-1', signal)).resolves.toEqual(conversation);
