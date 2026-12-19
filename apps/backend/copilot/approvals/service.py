@@ -32,6 +32,11 @@ from opskit.tracing import TraceContext
 logger = get_logger(__name__)
 
 APPROVAL_NOT_CONFIGURED = "APPROVAL_NOT_CONFIGURED"
+APPROVAL_EXPIRED = "APPROVAL_EXPIRED"
+# How long a signed token is valid. The token is used at once, so this only
+# has to cover the call from the copilot to the MCP server; a person's time to
+# decide is governed by the request's own expiry.
+TOKEN_TTL_SECONDS = 60
 _APPROVAL_PREFIX = "apr-"
 _TITLE_ARGUMENTS = ("title", "name", "summary")
 _MAX_SUMMARY_LENGTH = 160
@@ -128,9 +133,15 @@ class ApprovalService:
     ) -> ApprovalOutcome:
         """Apply the user's decision.
 
-        Decisions are serialised, and the request's status is checked inside
-        the lock, so two simultaneous approvals of one request cannot both
-        execute the write.
+        The request's status is checked and changed under a lock, so two
+        simultaneous approvals of one request cannot both execute the write.
+        An approved request is recorded as ``executing`` before the write is
+        sent and the lock is released; the write itself runs outside the lock,
+        so a slow source system does not hold up other decisions.
+
+        A write is sent at most once. If recording its result fails, the
+        request stays ``executing`` and cannot be approved again, because the
+        write may have happened.
 
         Raises:
             ApprovalNotFoundError: If the request does not exist.
@@ -150,7 +161,15 @@ class ApprovalService:
                 )
             now = self._clock()
             if now >= approval.expires_at:
-                await self._finish(approval, "expired", now)
+                expired = await self._finish(approval, "expired", now)
+                await self._update_step(
+                    expired,
+                    status="skipped",
+                    error=StepError(
+                        code=APPROVAL_EXPIRED,
+                        message="The approval request expired before a decision was made.",
+                    ),
+                )
                 raise ApprovalStateError("approval has expired; ask the copilot again")
 
             if decision == "reject":
@@ -158,23 +177,28 @@ class ApprovalService:
                 step = await self._update_step(finished, status="rejected")
                 return ApprovalOutcome(approval=finished, step=step)
 
-            return await self._execute(approval, now, trace)
+            if self._signer is None:
+                error = StepError(
+                    code=APPROVAL_NOT_CONFIGURED,
+                    message=(
+                        "APPROVAL_SIGNING_KEY is not configured, so writes cannot be authorised."
+                    ),
+                )
+                finished = await self._finish(approval, "failed", now)
+                step = await self._update_step(finished, status="failed", error=error)
+                return ApprovalOutcome(approval=finished, step=step, error=error)
+
+            claimed = await self._finish(approval, "executing", now)
+            token = self._signer.issue(
+                f"{claimed.server}.{claimed.tool}", claimed.arguments, TOKEN_TTL_SECONDS
+            )
+
+        return await self._execute(claimed, token, now, trace)
 
     async def _execute(
-        self, approval: ApprovalRequest, now: datetime, trace: TraceContext
+        self, approval: ApprovalRequest, token: str, now: datetime, trace: TraceContext
     ) -> ApprovalOutcome:
-        if self._signer is None:
-            error = StepError(
-                code=APPROVAL_NOT_CONFIGURED,
-                message="APPROVAL_SIGNING_KEY is not configured, so writes cannot be authorised.",
-            )
-            finished = await self._finish(approval, "failed", now)
-            step = await self._update_step(finished, status="failed", error=error)
-            return ApprovalOutcome(approval=finished, step=step, error=error)
-
-        token = self._signer.issue(
-            f"{approval.server}.{approval.tool}", approval.arguments, self._ttl_seconds
-        )
+        """Send the approved write and record how it ended."""
         outcome = await self._registry.call_tool(
             approval.server,
             approval.tool,

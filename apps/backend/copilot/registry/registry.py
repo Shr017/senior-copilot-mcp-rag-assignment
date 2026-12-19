@@ -394,17 +394,33 @@ class ToolRegistry:
             )
 
 
-def validate_arguments(descriptor: ToolDescriptor, arguments: dict[str, Any]) -> StepError | None:
+def validate_arguments(
+    descriptor: ToolDescriptor,
+    arguments: dict[str, Any],
+    *,
+    not_yet_known: frozenset[str] = frozenset(),
+) -> StepError | None:
     """Check ``arguments`` against the tool's advertised input schema.
+
+    Args:
+        descriptor: The tool.
+        arguments: The arguments to check.
+        not_yet_known: Required arguments that are supplied later and whose
+            absence is therefore not a violation. The approval token of a
+            write tool is one: it exists only after a person has approved.
 
     Returns:
         None when the arguments are valid, otherwise an ``INVALID_ARGUMENT``
         error listing each violation. A schema that is itself invalid is
         reported as ``PROTOCOL_ERROR``, because the server broke its contract.
     """
+    schema = descriptor.input_schema
+    if not_yet_known:
+        required = [name for name in schema.get("required", []) if name not in not_yet_known]
+        schema = {**schema, "required": required}
     try:
-        validator = Draft202012Validator(descriptor.input_schema)
-        Draft202012Validator.check_schema(descriptor.input_schema)
+        validator = Draft202012Validator(schema)
+        Draft202012Validator.check_schema(schema)
         violations = sorted(validator.iter_errors(arguments), key=lambda item: list(item.path))
     except SchemaError as error:
         return StepError(

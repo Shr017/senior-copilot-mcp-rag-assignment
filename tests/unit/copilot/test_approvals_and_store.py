@@ -1,8 +1,10 @@
 """Tests for the approval service and the SQLite store."""
 
+import sqlite3
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import anyio
 import pytest
 
 from copilot.approvals.service import (
@@ -10,6 +12,7 @@ from copilot.approvals.service import (
     ApprovalService,
     ApprovalStateError,
 )
+from copilot.domain.approval import ApprovalRequest
 from copilot.domain.plan import PlanStep
 from copilot.domain.record import RunRecord
 from copilot.domain.run import StepRun
@@ -178,6 +181,66 @@ async def test_expired_request_cannot_be_approved(
     expired = await store.get_approval(approval_id)
     assert expired is not None
     assert expired.status == "expired"
+    run = await store.get_run("run-1")
+    assert run is not None
+    assert run.steps[0].status == "skipped"
+    assert run.steps[0].error is not None
+    assert run.steps[0].error.code == "APPROVAL_EXPIRED"
+
+
+@pytest.mark.anyio
+async def test_a_write_whose_result_could_not_be_recorded_is_never_sent_again(
+    service: ApprovalService,
+    store: CopilotStore,
+    script: Script,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    approval_id = await pending(service, store)
+    save_approval = store.save_approval
+
+    async def fail_after_the_write(approval: ApprovalRequest) -> None:
+        if approval.status == "executed":
+            raise sqlite3.OperationalError("database is locked")
+        await save_approval(approval)
+
+    monkeypatch.setattr(store, "save_approval", fail_after_the_write)
+
+    with pytest.raises(sqlite3.OperationalError):
+        await service.decide(approval_id, "approve", TRACE)
+    with pytest.raises(ApprovalStateError, match="already executing"):
+        await service.decide(approval_id, "approve", TRACE)
+
+    assert script.notes == ["Clean strainer"]
+    stored = await store.get_approval(approval_id)
+    assert stored is not None
+    assert stored.status == "executing"
+
+
+@pytest.mark.anyio
+async def test_a_slow_write_does_not_hold_up_another_decision(
+    service: ApprovalService, store: CopilotStore, script: Script
+) -> None:
+    slow_id = await pending(service, store)
+    other = await service.request(
+        run_id="run-1", conversation_id="conv-1", step=STEP, arguments=ARGUMENTS
+    )
+    script.delay_seconds = 0.4
+    finished: list[str] = []
+
+    async def approve_slow() -> None:
+        await service.decide(slow_id, "approve", TRACE)
+        finished.append("slow write")
+
+    async def reject_other() -> None:
+        await anyio.sleep(0.1)
+        await service.decide(other.approval_id, "reject", TRACE)
+        finished.append("rejection")
+
+    async with anyio.create_task_group() as group:
+        group.start_soon(approve_slow)
+        group.start_soon(reject_other)
+
+    assert finished == ["rejection", "slow write"]
 
 
 @pytest.mark.anyio

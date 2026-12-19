@@ -118,7 +118,7 @@ def _resolve_text(text: str, scope: Mapping[str, Any]) -> Any:
     sole = _sole_binding(text)
     if sole is not None:
         return _evaluate(sole, scope)
-    return _BINDING.sub(lambda match: _as_text(_evaluate(match, scope)), text)
+    return _BINDING.sub(lambda match: as_text(_evaluate(match, scope)), text)
 
 
 def _evaluate(match: re.Match[str], scope: Mapping[str, Any]) -> Any:
@@ -134,9 +134,10 @@ def _evaluate(match: re.Match[str], scope: Mapping[str, Any]) -> Any:
     return result
 
 
-def _as_text(value: Any) -> str:
+def as_text(value: Any) -> str:
+    """Return ``value`` as it reads inside a sentence; a list becomes its items, comma-separated."""
     if isinstance(value, list):
-        return _LIST_SEPARATOR.join(_as_text(item) for item in value)
+        return _LIST_SEPARATOR.join(as_text(item) for item in value)
     if isinstance(value, bool):
         return "true" if value else "false"
     return str(value)

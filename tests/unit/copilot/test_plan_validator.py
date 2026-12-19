@@ -217,6 +217,22 @@ def test_write_step_does_not_need_its_approval_in_the_plan(validator: PlanValida
     assert prepared.steps[0].tool == "create_issue"
 
 
+def test_write_tool_must_not_be_repeated_for_each_element(validator: PlanValidator) -> None:
+    search = tool_step("s1", "search_assets", {"query": "pump"})
+    step = tool_step(
+        "s2",
+        "create_issue",
+        {"title": "Alarms on {{item: tag}}", "body": "Body of the issue to file."},
+        server=ISSUES_SERVER,
+        for_each="{{s1: results}}",
+    )
+
+    found = " | ".join(issues_of(validator, plan_of(search, step)))
+
+    assert "issue-tracker.create_issue changes data" in found
+    assert "must not be used with for_each" in found
+
+
 def test_plan_must_not_supply_an_approval_itself(validator: PlanValidator) -> None:
     step = tool_step(
         "s1",

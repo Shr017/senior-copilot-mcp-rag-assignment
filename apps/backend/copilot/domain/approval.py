@@ -5,7 +5,10 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-type ApprovalStatus = Literal["pending", "executed", "rejected", "failed", "expired"]
+# "executing" is recorded before the write is sent. A request that stays in
+# that state was interrupted between sending the write and recording its
+# result; it is never sent again automatically.
+type ApprovalStatus = Literal["pending", "executing", "executed", "rejected", "failed", "expired"]
 type ApprovalDecision = Literal["approve", "reject"]
 
 

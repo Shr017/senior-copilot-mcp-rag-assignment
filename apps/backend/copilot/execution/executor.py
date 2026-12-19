@@ -12,7 +12,8 @@ state change is published as an event, which is what the GUI draws its
 execution graph from.
 
 Write steps are never executed here. They are handed to the approval service
-and left waiting for a person.
+and left waiting for a person. A write step that asks to be repeated for each
+element of a list is refused.
 """
 
 import math
@@ -29,9 +30,10 @@ from copilot.domain.approval import ApprovalRequest
 from copilot.domain.events import EventType
 from copilot.domain.plan import ITEM_SCOPE, Plan, PlanStep
 from copilot.domain.run import StepError, StepRun
-from copilot.planning.bindings import BindingError, resolve
-from copilot.registry.registry import ToolCallOutcome, ToolRegistry
+from copilot.planning.bindings import BindingError, as_text, resolve
+from copilot.registry.registry import ToolCallOutcome, ToolRegistry, validate_arguments
 from copilot.retrieval.port import DocumentRetriever, RetrievalOutcome, RetrievalRequest
+from opskit.approval import APPROVAL_ARGUMENT
 from opskit.logging import get_logger
 from opskit.timeutil import utc_now
 from opskit.tracing import TraceContext
@@ -44,6 +46,7 @@ BINDING_FAILED = "BINDING_FAILED"
 TOOL_UNAVAILABLE = "TOOL_UNAVAILABLE"
 RETRIEVAL_FAILED = "RETRIEVAL_FAILED"
 FAN_OUT_FAILED = "FAN_OUT_FAILED"
+WRITE_NOT_ALLOWED = "WRITE_NOT_ALLOWED"
 
 _MILLISECONDS = 1000.0
 _ENDED_WITHOUT_RESULT = frozenset({"failed", "skipped", "awaiting_approval", "rejected"})
@@ -211,6 +214,18 @@ class _Execution:
             return
 
         if step.for_each is not None:
+            if descriptor.requires_approval:
+                # The validator rejects such a plan. This check stands on its
+                # own, so that no path leads from a plan to an unapproved write.
+                self._fail(
+                    run,
+                    StepError(
+                        code=WRITE_NOT_ALLOWED,
+                        message=f"{descriptor.qualified_name} changes data and cannot be "
+                        "called for each element of a list.",
+                    ),
+                )
+                return
             await self._run_fan_out(step, run)
             return
 
@@ -222,6 +237,13 @@ class _Execution:
         run.arguments = arguments
 
         if descriptor.requires_approval:
+            # Nobody should be asked to approve a call the tool would refuse.
+            invalid = validate_arguments(
+                descriptor, arguments, not_yet_known=frozenset({APPROVAL_ARGUMENT})
+            )
+            if invalid is not None:
+                self._fail(run, invalid)
+                return
             approval = await self._executor.approvals.request(
                 run_id=self._context.run_id,
                 conversation_id=self._context.conversation_id,
@@ -337,13 +359,13 @@ class _Execution:
     async def _run_retrieval(self, step: PlanStep, run: StepRun) -> None:
         used_fallback = False
         try:
-            query = str(resolve(step.query or "", self._outputs))
-            filters = resolve(step.filters, self._outputs)
+            query = as_text(resolve(step.query or "", self._outputs))
         except BindingError as error:
             if step.fallback_query is None:
                 self._fail(run, StepError(code=BINDING_FAILED, message=str(error)))
                 return
-            query, filters, used_fallback = step.fallback_query, {}, True
+            query, used_fallback = step.fallback_query, True
+        filters = self._resolve_filters(step)
         request = RetrievalRequest(
             query=query,
             doc_types=_string_list(filters.get("doc_types")),
@@ -369,12 +391,12 @@ class _Execution:
             # The retriever is a boundary to another subsystem. Whatever goes
             # wrong there must cost this step, not the run.
             logger.exception("retrieval_failed", step_id=step.id)
+            # A ValueError is how the retriever refuses a request, for example
+            # an unknown filter value, and its text says what to correct.
+            reason = str(error) if isinstance(error, ValueError) else type(error).__name__
             self._fail(
                 run,
-                StepError(
-                    code=RETRIEVAL_FAILED,
-                    message=f"Document retrieval failed ({type(error).__name__}).",
-                ),
+                StepError(code=RETRIEVAL_FAILED, message=f"Document retrieval failed ({reason})."),
             )
             return
         run.attempts = 1
@@ -408,6 +430,20 @@ class _Execution:
             confidence=outcome.confidence,
             quarantined=len(outcome.quarantined),
         )
+
+    def _resolve_filters(self, step: PlanStep) -> dict[str, Any]:
+        """Resolve each retrieval filter on its own.
+
+        A filter bound to a step that produced nothing is left out, which
+        widens the search; the filters that can be resolved still apply.
+        """
+        filters: dict[str, Any] = {}
+        for name, value in step.filters.items():
+            try:
+                filters[name] = resolve(value, self._outputs)
+            except BindingError:
+                logger.info("retrieval_filter_dropped", step_id=step.id, filter=name)
+        return filters
 
     # --- bookkeeping --------------------------------------------------------
 

@@ -417,6 +417,103 @@ async def test_write_step_waits_for_approval_and_is_not_executed(
 
 
 @pytest.mark.anyio
+async def test_write_step_is_never_repeated_for_each_element_even_without_the_validator(
+    executor: PlanExecutor, run_context: RunContext, events: EventLog, script: Script
+) -> None:
+    write = tool(
+        "s2",
+        "write_note",
+        {"title": "Note on {{item: tag}}", "body": "Differential pressure high."},
+        server=RECORDS,
+        for_each="{{s1: results}}",
+        depends_on=["s1"],
+    )
+    unchecked = Plan(intent="test", goal="Test", steps=[FIND, write])
+
+    result = await executor.execute(unchecked, run_context, events)
+
+    step = by_id(result)["s2"]
+    assert step.status == "failed"
+    assert step.error.code == "WRITE_NOT_ALLOWED"
+    assert result.approvals == []
+    assert events.of("approval_required") == []
+    assert called(script) == ["find"]
+    assert script.notes == []
+
+
+@pytest.mark.anyio
+async def test_write_step_with_arguments_the_tool_would_refuse_is_not_put_up_for_approval(
+    harness: Harness, script: Script, events: EventLog
+) -> None:
+    write = tool(
+        "s2",
+        "write_note",
+        {"title": "{{s1: results[0].score}}", "body": "Differential pressure high."},
+        server=RECORDS,
+    )
+
+    result = await harness.run(FIND, write)
+
+    step = by_id(result)["s2"]
+    assert step.status == "failed"
+    assert step.error.code == "INVALID_ARGUMENT"
+    assert step.error.details[0]["field"] == "title"
+    assert result.approvals == []
+    assert events.of("approval_required") == []
+    assert script.notes == []
+
+
+@pytest.mark.anyio
+async def test_retrieval_query_bound_to_a_list_is_searched_as_text(
+    harness: Harness, retriever: ScriptedRetriever
+) -> None:
+    result = await harness.run(FIND, DETAIL, retrieval("s3", "{{s2: alarm_names}}"))
+
+    assert by_id(result)["s3"].status == "completed"
+    assert retriever.requests[0].query == "Low Suction Pressure, High Vibration"
+
+
+@pytest.mark.anyio
+async def test_retrieval_fallback_keeps_the_filters_that_can_still_be_resolved(
+    harness: Harness, script: Script, retriever: ScriptedRetriever
+) -> None:
+    script.missing_items = {"A-1"}
+    search = retrieval(
+        "s3",
+        "{{s2: alarm_names}} procedure",
+        fallback_query="boiler feed pump operating procedure",
+        filters={
+            "asset_classes": ["{{s1: results[0].kind}}", "general"],
+            "asset_tags": "{{s2: item_id}}",
+            "doc_types": ["operating_procedure"],
+        },
+    )
+
+    result = await harness.run(FIND, DETAIL, search)
+
+    request = retriever.requests[0]
+    assert by_id(result)["s3"].output["used_fallback_query"] is True
+    assert request.query == "boiler feed pump operating procedure"
+    assert request.asset_classes == ["pump", "general"]
+    assert request.doc_types == ["operating_procedure"]
+    assert request.asset_tags == []
+
+
+@pytest.mark.anyio
+async def test_a_request_the_retriever_refuses_says_why(
+    harness: Harness, retriever: ScriptedRetriever
+) -> None:
+    retriever.failure = ValueError("invalid retrieval filter: doc_types contains 'manual'")
+
+    result = await harness.run(retrieval("s1", "pump procedure"))
+
+    error = result.steps[0].error
+    assert error is not None
+    assert error.code == "RETRIEVAL_FAILED"
+    assert "doc_types contains 'manual'" in error.message
+
+
+@pytest.mark.anyio
 async def test_step_marked_unavailable_fails_without_a_call(
     harness: Harness, script: Script
 ) -> None:

@@ -170,6 +170,11 @@ class PlanValidator:
             available = ", ".join(tool.qualified_name for tool in self._registry.catalog())
             issue(f"{reason} Available tools: {available}")
             return None
+        if descriptor.requires_approval and step.for_each is not None:
+            issue(
+                f"{descriptor.qualified_name} changes data and needs a person's approval for "
+                "each call; it must not be used with for_each"
+            )
         for violation in _schema_violations(descriptor, step.arguments):
             issue(violation)
         return None
