@@ -24,7 +24,7 @@ def explain_trace(run: RunRecord) -> Answer:
     servers = sorted({step.server for step in tool_steps if step.server})
     incomplete = [step for step in run.steps if step.status != "completed"]
     summary = (
-        f"The previous answer ran {len(run.steps)} steps under trace {run.trace_id}: "
+        f"The previous answer ran {len(run.steps)} step(s) under trace {run.trace_id}: "
         f"{len(tool_steps)} tool call(s) on {len(servers)} MCP server(s) "
         f"({', '.join(servers) or 'none'}) and {len(retrieval_steps)} document retrieval(s). "
         f"{len(incomplete)} step(s) did not complete."

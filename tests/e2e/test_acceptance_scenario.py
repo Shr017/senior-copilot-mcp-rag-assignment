@@ -211,7 +211,7 @@ def test_follow_up_shows_which_server_and_tool_handled_each_step(client: TestCli
     assert follow_up.plan["planner"] == "memory"
     assert follow_up.types().count("step_started") == 0
     summary = follow_up.answer["summary"]["text"]
-    assert "ran 9 steps" in summary
+    assert "ran 9 step(s)" in summary
     assert "2 MCP server(s) (alarm-management, maintenance-workorders)" in summary
     assert first.trace_id in summary
     findings = [item["text"] for item in follow_up.answer["findings"]]
