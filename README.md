@@ -150,7 +150,13 @@ suggested prompts. Then ask the follow-ups:
 | ![Servers and tools discovered at run time](docs/screenshots/06-mcp-discovery.png) | ![A passage with injected instructions, withheld](docs/screenshots/13-prompt-injection-withheld.png) |
 | Tools are discovered at run time, with their schemas and what each may do. | A passage carrying injected instructions is withheld and cannot be cited. |
 
-All fourteen screens are described in
+The GUI has a light and a dark theme. It follows the operating system until
+the switch in the header is used, and remembers the choice. Its two typefaces
+are bundled with the application, so it makes no request to a font service.
+
+![The same investigation in the dark theme](docs/screenshots/15-dark-theme.png)
+
+All fifteen screens are described in
 [docs/screenshots](docs/screenshots/README.md).
 
 ## 5. MCP servers and tools
@@ -485,3 +491,7 @@ The complete list, with future improvements, is in
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+The GUI bundles two typefaces, Instrument Sans and JetBrains Mono, which are
+published under the SIL Open Font License 1.1 and are installed from npm
+(`@fontsource-variable/instrument-sans`, `@fontsource-variable/jetbrains-mono`).

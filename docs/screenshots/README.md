@@ -6,6 +6,13 @@ servers, the Alarm API simulator and the backend started by
 is 1600 by 1000 pixels. The parts of [the demo script](../demo-script.md) show
 the same screens in motion.
 
+Reading the screens: an edge of the execution graph has the colour of the
+state of the step it leads to, the square mark beside a tool carries the
+colour of its MCP server (`AM` alarm-management, `MW` maintenance-workorders,
+`IT` issue-tracker), and a citation of a document (`D1`) is drawn in the
+accent colour while a citation of a tool result (`T1`) is neutral. The theme
+follows the operating system; the switch in the header overrides it.
+
 | File | What it shows |
 |---|---|
 | [01-investigation-graph.png](01-investigation-graph.png) | The acceptance request: the answer with its citation markers, the execution graph of nine steps on two MCP servers and the document index, and the evidence panel |
@@ -22,3 +29,4 @@ the same screens in motion.
 | [12-retry-and-error-detail.png](12-retry-and-error-detail.png) | The failed step: error code, upstream status, attempts and the retry that preceded the failure |
 | [13-prompt-injection-withheld.png](13-prompt-injection-withheld.png) | A passage carrying injected instructions is listed as withheld, with the rules it matched, and is neither used nor cited |
 | [14-no-supporting-document.png](14-no-supporting-document.png) | A question the documents do not cover: the copilot says so and answers nothing from memory |
+| [15-dark-theme.png](15-dark-theme.png) | The acceptance request in the dark theme, with one step of the graph selected |
