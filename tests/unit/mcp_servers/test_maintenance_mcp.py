@@ -96,6 +96,19 @@ async def test_history_respects_the_period(client: Client) -> None:
 
 
 @pytest.mark.anyio
+async def test_a_period_without_an_offset_is_read_as_utc(client: Client) -> None:
+    with_offset = await client.call_tool(
+        "get_maintenance_history", {"asset_tag": "BFP-101", "since": "2026-05-01T00:00:00Z"}
+    )
+    without_offset = await client.call_tool(
+        "get_maintenance_history", {"asset_tag": "BFP-101", "since": "2026-05-01T00:00:00"}
+    )
+
+    assert not without_offset.is_error
+    assert without_offset.structured_content == with_offset.structured_content
+
+
+@pytest.mark.anyio
 async def test_unknown_asset_maps_to_not_found(client: Client) -> None:
     result = await client.call_tool("get_maintenance_history", {"asset_tag": "GHOST-1"})
 

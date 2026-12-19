@@ -13,6 +13,7 @@ from connectors.maintenance_db.models import (
     WorkStatus,
     WorkType,
 )
+from opskit.timeutil import UtcDatetime
 
 MAX_RESULTS = 100
 REQUESTER = "operations-copilot"
@@ -32,10 +33,10 @@ class MaintenanceHistoryInput(RequestModel):
         max_length=40,
         description="Plant tag of the asset, e.g. 'BFP-101'. Returned by search_assets as 'tag'.",
     )
-    since: datetime | None = Field(
+    since: UtcDatetime | None = Field(
         default=None, description="Only work orders created at or after this time."
     )
-    until: datetime | None = Field(
+    until: UtcDatetime | None = Field(
         default=None, description="Only work orders created before this time."
     )
     limit: int = Field(default=20, ge=1, le=MAX_RESULTS, description="Maximum work orders.")
@@ -74,8 +75,8 @@ class SearchWorkOrdersInput(RequestModel):
         max_length=200,
         description="Words to find in title, description, findings or actions taken.",
     )
-    created_from: datetime | None = Field(default=None, description="Created at or after.")
-    created_until: datetime | None = Field(default=None, description="Created before.")
+    created_from: UtcDatetime | None = Field(default=None, description="Created at or after.")
+    created_until: UtcDatetime | None = Field(default=None, description="Created before.")
     sort_by: Literal["created_at", "completed_at", "priority", "status"] = Field(
         default="created_at", description="Field to sort by."
     )

@@ -5,7 +5,6 @@ MCP tools, so their field descriptions are written for a reader who has to
 decide which arguments to supply.
 """
 
-from datetime import datetime
 from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -24,6 +23,7 @@ from connectors.alarm_api.vocabulary import (
     TrendBucket,
     TrendMetric,
 )
+from opskit.timeutil import UtcDatetime
 
 MAX_PAGE_SIZE = 500
 MAX_SEARCH_LIMIT = 100
@@ -47,8 +47,8 @@ class RequestModel(BaseModel):
 class TimeRange(RequestModel):
     """A half-open period ``[start_time, end_time)`` in UTC."""
 
-    start_time: datetime = Field(description="Start of the period, ISO 8601 UTC, inclusive.")
-    end_time: datetime = Field(description="End of the period, ISO 8601 UTC, exclusive.")
+    start_time: UtcDatetime = Field(description="Start of the period, ISO 8601 UTC, inclusive.")
+    end_time: UtcDatetime = Field(description="End of the period, ISO 8601 UTC, exclusive.")
 
     @model_validator(mode="after")
     def _start_before_end(self) -> Self:
@@ -93,10 +93,10 @@ class AlarmListRequest(RequestModel):
     severity: list[Severity] | None = Field(default=None, description="Only these severities.")
     status: list[AlarmStatus] | None = Field(default=None, description="Only these statuses.")
     alarm_type: list[AlarmType] | None = Field(default=None, description="Only these types.")
-    start_time: datetime | None = Field(
+    start_time: UtcDatetime | None = Field(
         default=None, description="Only alarms that started at or after this time."
     )
-    end_time: datetime | None = Field(
+    end_time: UtcDatetime | None = Field(
         default=None, description="Only alarms that started before this time."
     )
     page: int = Field(default=1, ge=1, description="Page number, starting at 1.")
@@ -226,8 +226,8 @@ class CalculationFilters(RequestModel):
     site: str | None = Field(default=None, description="Limit to one site.")
     unit: str | None = Field(default=None, description="Limit to one unit.")
     asset_ids: list[str] | None = Field(default=None, description="Limit to these assets.")
-    start_time: datetime = Field(description="Start of the period, ISO 8601 UTC, inclusive.")
-    end_time: datetime = Field(description="End of the period, ISO 8601 UTC, exclusive.")
+    start_time: UtcDatetime = Field(description="Start of the period, ISO 8601 UTC, inclusive.")
+    end_time: UtcDatetime = Field(description="End of the period, ISO 8601 UTC, exclusive.")
 
     @model_validator(mode="after")
     def _start_before_end(self) -> Self:

@@ -223,6 +223,19 @@ async def test_summary_finds_the_recurring_alarms_of_the_pump(client: Client) ->
 
 
 @pytest.mark.anyio
+async def test_a_period_without_an_offset_is_read_as_utc(client: Client) -> None:
+    naive = {"start_time": "2026-04-02T00:00:00", "end_time": "2026-07-01T00:00:00"}
+    arguments = {"asset_id": PUMP, "severity": ["high", "critical"], "page_size": 5}
+
+    with_offset = await client.call_tool("get_alarms", {**arguments, **PERIOD})
+    without_offset = await client.call_tool("get_alarms", {**arguments, **naive})
+
+    assert not without_offset.is_error
+    assert without_offset.structured_content == with_offset.structured_content
+    assert without_offset.structured_content["total_items"] > 0
+
+
+@pytest.mark.anyio
 async def test_trends_correlation_flood_and_rationalization(client: Client) -> None:
     trends = await call(
         client,

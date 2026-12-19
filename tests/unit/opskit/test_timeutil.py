@@ -3,8 +3,9 @@
 from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
+from pydantic import BaseModel
 
-from opskit.timeutil import parse_iso, to_iso, utc_now
+from opskit.timeutil import UtcDatetime, parse_iso, to_iso, utc_now
 
 
 def test_utc_now_is_timezone_aware_utc() -> None:
@@ -50,3 +51,26 @@ def test_round_trip_preserves_the_instant() -> None:
     text = "2026-06-15T23:59:59Z"
 
     assert to_iso(parse_iso(text)) == text
+
+
+class Period(BaseModel):
+    start: UtcDatetime
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["2026-05-01T05:30:00+05:30", "2026-05-01T00:00:00Z", "2026-05-01T00:00:00", "2026-05-01"],
+)
+def test_utc_datetime_field_accepts_any_offset_or_none(text: str) -> None:
+    period = Period.model_validate({"start": text})
+
+    assert period.start == datetime(2026, 5, 1, tzinfo=UTC)
+    assert to_iso(period.start) == "2026-05-01T00:00:00Z"
+
+
+def test_utc_datetime_field_is_published_as_a_date_time() -> None:
+    assert Period.model_json_schema()["properties"]["start"] == {
+        "format": "date-time",
+        "title": "Start",
+        "type": "string",
+    }
