@@ -514,3 +514,25 @@ def test_duplicate_server_names_are_refused(tmp_path: Path) -> None:
 
     with pytest.raises(ServerConfigError, match="duplicate"):
         load_server_configs(path, {})
+
+
+@pytest.mark.anyio
+async def test_runs_that_start_together_share_one_discovery(
+    servers: dict[str, Server[Any]],
+) -> None:
+    calls = 0
+    inner = in_process_factory({"primary": servers["primary"]})
+
+    def counting(config: Any) -> Any:
+        nonlocal calls
+        calls += 1
+        return inner(config)
+
+    registry = ToolRegistry([config_for("primary")], client_factory=counting)
+
+    async with anyio.create_task_group() as group:
+        for _ in range(5):
+            group.start_soon(registry.ensure_fresh, 3600)
+
+    assert calls == 1
+    assert registry.find_tool("primary", "lookup") is not None

@@ -158,38 +158,50 @@ class ToolRegistry:
     async def refresh(self) -> list[ServerDescriptor]:
         """Run discovery against every configured server and return the result."""
         async with self._refresh_lock:
-            discovered: dict[str, ServerDescriptor] = {}
-
-            async def discover(config: McpServerConfig) -> None:
-                discovered[config.name] = await self._discover(config)
-
-            async with anyio.create_task_group() as group:
-                for config in self._configs.values():
-                    group.start_soon(discover, config)
-            self._servers = {name: discovered[name] for name in self._configs}
-            self._refreshed_at = time.monotonic()
-            logger.info(
-                "mcp_discovery_completed",
-                servers={
-                    name: {"status": server.status, "tools": len(server.tools)}
-                    for name, server in self._servers.items()
-                },
-            )
-            return list(self._servers.values())
+            return await self._refresh()
 
     async def ensure_fresh(self, max_age_seconds: float) -> None:
         """Repeat discovery when it never ran, is old, or a server was unavailable.
 
         Re-probing unavailable servers before each run is what lets a server
-        that came back be used again without restarting the copilot.
+        that came back be used again without restarting the copilot. Runs that
+        start together share one discovery: staleness is checked again once
+        the lock is held, so a run that waited for another's discovery does
+        not repeat it.
         """
-        stale = (
+        if not self._is_stale(max_age_seconds):
+            return
+        async with self._refresh_lock:
+            if self._is_stale(max_age_seconds):
+                await self._refresh()
+
+    def _is_stale(self, max_age_seconds: float) -> bool:
+        return (
             self._refreshed_at is None
             or time.monotonic() - self._refreshed_at > max_age_seconds
             or any(server.status == "unavailable" for server in self._servers.values())
         )
-        if stale:
-            await self.refresh()
+
+    async def _refresh(self) -> list[ServerDescriptor]:
+        """Discover every server. The caller holds the refresh lock."""
+        discovered: dict[str, ServerDescriptor] = {}
+
+        async def discover(config: McpServerConfig) -> None:
+            discovered[config.name] = await self._discover(config)
+
+        async with anyio.create_task_group() as group:
+            for config in self._configs.values():
+                group.start_soon(discover, config)
+        self._servers = {name: discovered[name] for name in self._configs}
+        self._refreshed_at = time.monotonic()
+        logger.info(
+            "mcp_discovery_completed",
+            servers={
+                name: {"status": server.status, "tools": len(server.tools)}
+                for name, server in self._servers.items()
+            },
+        )
+        return list(self._servers.values())
 
     def servers(self) -> list[ServerDescriptor]:
         """Return the servers as of the last discovery."""
