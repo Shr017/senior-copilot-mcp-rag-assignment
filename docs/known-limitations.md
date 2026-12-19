@@ -73,8 +73,15 @@
 
 - Logs are structured, but there are no metrics and no distributed tracing
   back end. Correlation is by searching logs for a trace identifier.
-- Each tool call opens a new MCP connection. That costs a handshake per call
-  and is noticeable only at high call rates.
+- Each tool call opens a new MCP connection: three HTTP requests instead of
+  one. That is noticeable only at high call rates.
+- Steps run in rounds. A step that becomes ready while a slower step of the
+  same round is still running waits for the round to end. Plans here are a
+  handful of steps deep, so the cost is small; a scheduler that starts each
+  step the moment its inputs exist would remove it.
+- A server that could not be reached is not called again during the same run.
+  Steps that need it fail at once with `SERVER_UNAVAILABLE`, and the server is
+  probed again before the next run.
 - The run store and the maintenance database are single SQLite files, suitable
   for one backend instance.
 - A run cannot be cancelled once started.

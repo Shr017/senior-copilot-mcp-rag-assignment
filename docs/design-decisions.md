@@ -174,9 +174,13 @@ because a schema-valid plan can still name a tool that does not exist.
 **Chosen.** Servers run streamable HTTP in stateless mode with JSON responses.
 The registry opens a short-lived connection for each call.
 
-**Why.** No session lives in a server, so a server can restart, or be scaled
-out, without the copilot noticing. The cost is a handshake per call, a few
-milliseconds on a local network. A connection pool is listed as future work.
+**Why.** No session lives in a server, so a server can restart without the
+copilot noticing. The cost is a handshake per call: one tool call is three
+HTTP requests (`initialize`, the `initialized` notification, `tools/call`),
+a few milliseconds on a local network. A connection pool is listed as future
+work. Scaling a server out is possible for read tools as it stands; a server
+with write tools keeps its record of spent approval tokens in memory, so its
+replicas would first have to share that record.
 
 ## 13. A run executes outside the HTTP request
 

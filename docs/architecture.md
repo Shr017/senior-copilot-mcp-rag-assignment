@@ -62,7 +62,8 @@ flowchart TB
 Dependencies point one way. The backend never imports a connector or a server
 package, and never calls the Alarm API, the maintenance database or GitHub. It
 reaches them only through MCP tools. The backend imports the RAG package in one
-module, `copilot/retrieval/rag_adapter.py`; everything else depends on the
+package, `copilot/retrieval` (`rag_adapter.py` at run time, `rag_setup.py` to
+build the index at start-up); everything else depends on the
 `DocumentRetriever` port.
 
 ## 2. Request flow, from prompt to grounded answer
@@ -92,8 +93,9 @@ The acceptance request is used as the example:
    schemas, completes dependencies from the bindings, and orders the steps.
    A model's invalid plan is sent back with the reasons for up to two
    corrections; after that the rule-based planner takes over.
-6. **Execution.** The executor runs steps whose dependencies completed, up to
-   four at a time. For the example:
+6. **Execution.** The executor works in rounds. Each round starts every step
+   whose dependencies completed, up to four at a time, and waits for all of
+   them before the next round begins. For the example:
 
    | Step | Server | Tool | Input passed from |
    |---|---|---|---|
@@ -204,7 +206,9 @@ for a trace identifier shows the request in every service's log.
 
 Before a line is written the redaction filter masks values under sensitive
 keys (`authorization`, `token`, `api_key`, `approval`, ...) and secret-shaped
-text such as `Bearer ...`. Prompt and document text are never logged.
+text such as `Bearer ...`. Prompt and document text are never logged. The
+retrieval query is: it is a short string built from the request and from tool
+results, and without it a retrieval cannot be explained afterwards.
 
 ## 7. Backend HTTP interface
 
