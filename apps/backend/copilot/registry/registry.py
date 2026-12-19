@@ -53,6 +53,10 @@ INVALID_ARGUMENT = "INVALID_ARGUMENT"
 INVALID_OUTPUT = "INVALID_OUTPUT"
 PROTOCOL_ERROR = "PROTOCOL_ERROR"
 
+# One tool call may involve several upstream attempts inside the MCP server
+# (three attempts of ten seconds each plus back-off for the alarm API), so the
+# limit the copilot applies has to be longer than that whole sequence.
+DEFAULT_CALL_TIMEOUT_SECONDS = 45.0
 _MILLISECONDS = 1000.0
 _UNKNOWN_TOOL_PREFIX = "Unknown tool"
 _AUTH_STATUSES = frozenset({401, 403})
@@ -92,15 +96,30 @@ class _AttemptFailedError(Exception):
         self.outcome = outcome
 
 
-@asynccontextmanager
-async def open_http_client(config: McpServerConfig) -> AsyncIterator[Client]:
-    """Connect to an MCP server over streamable HTTP with bearer authentication."""
-    headers = {"Authorization": f"Bearer {config.token}"} if config.token else {}
-    async with (
-        httpx2.AsyncClient(headers=headers) as http_client,
-        Client(streamable_http_client(config.url, http_client=http_client)) as client,
-    ):
-        yield client
+def http_client_factory(
+    timeout_seconds: float, *, connect_timeout_seconds: float = 5.0
+) -> ClientFactory:
+    """Return a factory that connects over streamable HTTP with bearer authentication.
+
+    Args:
+        timeout_seconds: How long the HTTP client waits for a response. It
+            must be the tool call timeout: the HTTP client's own default is
+            shorter and would end a slow tool call before the configured
+            limit is reached.
+        connect_timeout_seconds: How long establishing the connection may take.
+    """
+    timeout = httpx2.Timeout(timeout_seconds, connect=connect_timeout_seconds)
+
+    @asynccontextmanager
+    async def open_client(config: McpServerConfig) -> AsyncIterator[Client]:
+        headers = {"Authorization": f"Bearer {config.token}"} if config.token else {}
+        async with (
+            httpx2.AsyncClient(headers=headers, timeout=timeout) as http_client,
+            Client(streamable_http_client(config.url, http_client=http_client)) as client,
+        ):
+            yield client
+
+    return open_client
 
 
 class ToolRegistry:
@@ -110,15 +129,19 @@ class ToolRegistry:
         self,
         servers: Sequence[McpServerConfig],
         *,
-        client_factory: ClientFactory = open_http_client,
-        call_timeout_seconds: float = 30.0,
+        client_factory: ClientFactory | None = None,
+        call_timeout_seconds: float = DEFAULT_CALL_TIMEOUT_SECONDS,
         discovery_timeout_seconds: float = 10.0,
         retry_policy: RetryPolicy | None = None,
         client_id: str = "operations-copilot",
         sleep: Sleep = anyio.sleep,
     ) -> None:
         self._configs = {config.name: config for config in servers}
-        self._client_factory = client_factory
+        self._client_factory = (
+            client_factory
+            if client_factory is not None
+            else http_client_factory(call_timeout_seconds)
+        )
         self._call_timeout = call_timeout_seconds
         self._discovery_timeout = discovery_timeout_seconds
         self._retry_policy = (

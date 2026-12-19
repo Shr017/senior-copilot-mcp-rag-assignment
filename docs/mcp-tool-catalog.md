@@ -4828,7 +4828,7 @@ Access to the plant maintenance management system. Assets are identified by thei
 - **Start independently:** `python -m maintenance_mcp` (streamable HTTP) or `python -m maintenance_mcp --transport stdio`
 - **Client authentication:** `Authorization: Bearer <token>` on `/mcp`; `/health` is open.
 - **Source authentication:** The server reads and writes its own SQLite database with parameterised statements; there is no downstream credential.
-- **Timeout and retry:** Database calls are local and run in a worker thread; there is no network timeout. The copilot bounds the whole call with `MCP_CALL_TIMEOUT_SECONDS` (default 30).
+- **Timeout and retry:** Database calls are local and run in a worker thread; there is no network timeout. The copilot bounds the whole call with `MCP_CALL_TIMEOUT_SECONDS` (default 45).
 
 ### `get_maintenance_history`
 

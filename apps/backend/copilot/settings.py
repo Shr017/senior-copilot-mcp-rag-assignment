@@ -65,7 +65,12 @@ class CopilotSettings(BaseSettings):
         default=DEFAULT_SERVERS_CONFIG, description="JSON file listing the MCP servers."
     )
     mcp_call_timeout_seconds: float = Field(
-        default=30.0, gt=0, description="Upper bound for one tool call, including connecting."
+        default=45.0,
+        gt=0,
+        description=(
+            "Upper bound for one tool call, including connecting. Keep it above the time "
+            "an MCP server may spend on its own upstream retries."
+        ),
     )
     mcp_discovery_timeout_seconds: float = Field(
         default=10.0, gt=0, description="Upper bound for discovering one server."

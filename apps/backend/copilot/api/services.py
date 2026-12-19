@@ -18,7 +18,7 @@ from copilot.planning.llm_planner import FallbackPlanner, LlmPlanner
 from copilot.planning.rule_planner import RuleBasedPlanner
 from copilot.planning.validator import PlanValidator
 from copilot.registry.config import McpServerConfig
-from copilot.registry.registry import ClientFactory, ToolRegistry, open_http_client
+from copilot.registry.registry import ClientFactory, ToolRegistry
 from copilot.retrieval.port import DocumentRetriever
 from copilot.settings import CopilotSettings
 from copilot.store.sqlite_store import CopilotStore
@@ -59,7 +59,7 @@ def build_services(
     servers: list[McpServerConfig],
     retriever: DocumentRetriever,
     llm: LlmProvider | None,
-    client_factory: ClientFactory = open_http_client,
+    client_factory: ClientFactory | None = None,
 ) -> Services:
     """Wire the backend together.
 
@@ -69,6 +69,7 @@ def build_services(
         retriever: The document retriever.
         llm: The language model provider, or None for offline mode.
         client_factory: How MCP connections are opened; replaced in tests.
+            By default, streamable HTTP with the configured call timeout.
 
     Raises:
         ValueError: If an approval signing key is set but too short.

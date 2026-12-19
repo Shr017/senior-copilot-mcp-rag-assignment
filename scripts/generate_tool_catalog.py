@@ -200,7 +200,7 @@ TIMEOUTS = {
     ),
     "maintenance-workorders": (
         "Database calls are local and run in a worker thread; there is no network timeout. "
-        "The copilot bounds the whole call with `MCP_CALL_TIMEOUT_SECONDS` (default 30)."
+        "The copilot bounds the whole call with `MCP_CALL_TIMEOUT_SECONDS` (default 45)."
     ),
     "issue-tracker": (
         "Each GitHub request is limited to 15 seconds. Searches are retried on transient "
