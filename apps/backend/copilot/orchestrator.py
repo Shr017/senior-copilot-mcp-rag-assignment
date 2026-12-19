@@ -18,8 +18,11 @@ supplies the function that receives the events.
 import time
 import uuid
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
+
+from pydantic import ValidationError
 
 from copilot.domain.events import EventType, RunEvent
 from copilot.domain.evidence import EvidenceBundle
@@ -27,10 +30,11 @@ from copilot.domain.plan import Plan
 from copilot.domain.record import (
     AssetMemory,
     ConversationContext,
+    RunFailure,
     RunRecord,
     TurnMemory,
 )
-from copilot.domain.run import RunStatus, StepRun
+from copilot.domain.run import RunStatus, StepRun, StepStatus
 from copilot.evidence.reconciler import EvidenceReconciler
 from copilot.execution.executor import PlanExecutor, RunContext
 from copilot.planning.base import Clarification, Planner, PlanningContext, Recall
@@ -56,10 +60,15 @@ _MILLISECONDS = 1000.0
 _RECENT_RUNS = 5
 _SYSTEM_CLOCK = "the alarm management system"
 _LOCAL_CLOCK = "the copilot's own clock, because the alarm system's clock was unavailable"
-_REPLAY_EVENTS: dict[str, EventType] = {
+# The event with which a stored step is shown again. A write that was
+# rejected, or whose approval was never given, is shown as skipped: it did
+# not run. Steps in any other state have nothing to replay.
+_REPLAY_EVENTS: dict[StepStatus, EventType] = {
     "completed": "step_completed",
     "failed": "step_failed",
     "skipped": "step_skipped",
+    "awaiting_approval": "step_skipped",
+    "rejected": "step_skipped",
 }
 
 
@@ -71,6 +80,15 @@ def new_run_id() -> str:
 def new_conversation_id() -> str:
     """Return a fresh conversation identifier."""
     return f"{_CONVERSATION_PREFIX}{uuid.uuid4().hex}"
+
+
+@dataclass(slots=True)
+class _Progress:
+    """What a run has produced so far, kept for the record if it fails."""
+
+    plan: Plan | None = None
+    steps: list[StepRun] = field(default_factory=list)
+    evidence: EvidenceBundle | None = None
 
 
 class _Publisher:
@@ -130,8 +148,9 @@ class CopilotOrchestrator:
 
         The method does not raise for failures of tools, retrieval or the
         language model; those are reported in the answer. An unexpected
-        failure of the orchestration itself is published as ``run_failed``,
-        stored, and returned as a failed run.
+        failure of the orchestration itself is published as ``run_failed``
+        followed by ``run_completed`` with status ``failed``, and stored with
+        the plan, steps and evidence gathered until then.
         """
         identifier = run_id or new_run_id()
         trace = TraceContext(
@@ -169,23 +188,37 @@ class CopilotOrchestrator:
                     "mode": self._mode,
                 },
             )
+            progress = _Progress()
             try:
-                result = await self._run(message, conversation_id, identifier, trace, emit, record)
+                result = await self._run(
+                    message, conversation_id, identifier, trace, emit, record, progress
+                )
             except Exception as error:
                 # The last line of defence: whatever went wrong, the user gets
-                # a terminated run with a reason instead of a hanging stream.
+                # a terminated run with a reason instead of a hanging stream,
+                # and the record keeps everything that was done until then.
                 logger.exception("run_crashed", run_id=identifier)
-                result = record("failed")
-                await emit(
-                    "run_failed",
-                    {
-                        "error": {
-                            "code": "INTERNAL",
-                            "message": f"The run failed unexpectedly ({type(error).__name__}).",
-                        }
-                    },
+                failure = RunFailure(
+                    code="INTERNAL",
+                    message=(
+                        f"The run failed unexpectedly ({type(error).__name__}). "
+                        f"Trace {trace.trace_id} identifies it in the logs."
+                    ),
                 )
-            await self._store.save_run(result)
+                result = record(
+                    "failed",
+                    plan=progress.plan,
+                    steps=progress.steps,
+                    evidence=progress.evidence or EvidenceBundle(),
+                    error=failure,
+                )
+                await emit("run_failed", {"error": failure.model_dump()})
+            try:
+                await self._store.save_run(result)
+            except Exception:
+                # The answer has been delivered; losing the stored copy must
+                # not turn into a failure of the application.
+                logger.exception("run_not_stored", run_id=identifier)
             await emit(
                 "run_completed", {"status": result.status, "duration_ms": result.duration_ms}
             )
@@ -205,6 +238,7 @@ class CopilotOrchestrator:
         trace: TraceContext,
         emit: _Publisher,
         record: Callable[..., RunRecord],
+        progress: _Progress,
     ) -> RunRecord:
         await self._registry.ensure_fresh(self._discovery_max_age)
         conversation = await self._conversation(conversation_id)
@@ -230,12 +264,13 @@ class CopilotOrchestrator:
                 raise RuntimeError("a recall was planned without a previous run")
             return await self._recall(outcome, previous, emit, record)
 
-        plan = outcome
+        plan = progress.plan = outcome
         await emit("plan_created", {"plan": plan.model_dump(mode="json")})
         execution = await self._executor.execute(
             plan, RunContext(run_id=run_id, conversation_id=conversation_id, trace=trace), emit
         )
-        evidence = self._reconciler.reconcile(plan, execution)
+        progress.steps = execution.steps
+        evidence = progress.evidence = self._reconciler.reconcile(plan, execution)
         await emit("evidence_ready", {"evidence": evidence.model_dump(mode="json")})
         answer = await self._synthesizer.synthesize(
             SynthesisRequest(message=message, plan=plan, evidence=evidence)
@@ -270,8 +305,9 @@ class CopilotOrchestrator:
         )
         await emit("plan_created", {"plan": plan.model_dump(mode="json"), "replayed": True})
         for step in previous.steps:
-            event = _REPLAY_EVENTS.get(step.status, "step_completed")
-            await emit(event, {"step": step.model_dump(mode="json"), "replayed": True})
+            event = _REPLAY_EVENTS.get(step.status)
+            if event is not None:
+                await emit(event, {"step": step.model_dump(mode="json"), "replayed": True})
         await emit("evidence_ready", {"evidence": previous.evidence.model_dump(mode="json")})
         answer = explain_trace(previous) if recall.target == "trace" else explain_evidence(previous)
         await emit(
@@ -336,14 +372,9 @@ def _remember(plan: Plan, evidence: EvidenceBundle, earlier: TurnMemory | None) 
     for item in evidence.tools:
         results = item.output.get("results") if isinstance(item.output, dict) else None
         if item.tool == ASSET_SEARCH_TOOL and results:
-            first = results[0]
-            asset = AssetMemory(
-                asset_id=first["asset_id"],
-                asset_name=first["asset_name"],
-                tag=first["tag"],
-                asset_type=first["asset_type"],
-                site=first["site"],
-                unit=first["unit"],
-            )
+            try:
+                asset = AssetMemory.model_validate(results[0])
+            except ValidationError:
+                logger.warning("asset_not_remembered", evidence_id=item.id)
             break
     return TurnMemory(intent=plan.intent, asset=asset, time_range=plan.time_range)

@@ -130,7 +130,13 @@ async def chat(
 
     async def run() -> None:
         async with send:
-            await services.orchestrator.run_turn(body.message, conversation_id, publish)
+            try:
+                await services.orchestrator.run_turn(body.message, conversation_id, publish)
+            except Exception:
+                # The task group belongs to the application. An exception that
+                # escaped here would cancel every other run and shut the
+                # group down, so it ends with this run.
+                logger.exception("run_task_crashed", conversation_id=conversation_id)
 
     async def stream() -> AsyncIterator[str]:
         async with receive:

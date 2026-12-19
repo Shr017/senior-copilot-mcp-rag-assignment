@@ -364,6 +364,26 @@ def test_a_request_without_an_asset_or_scope_is_clarified(client: TestClient) ->
 # --- HTTP interface ---------------------------------------------------------
 
 
+def test_the_application_survives_a_run_that_fails_unexpectedly(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    services = client.app.state.services  # type: ignore[attr-defined]
+
+    async def explode(*_arguments: Any, **_options: Any) -> None:
+        raise RuntimeError("unexpected")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(services.orchestrator, "run_turn", explode)
+        response = client.post("/api/chat", json={"message": "Investigate alarms for BFP-101"})
+        assert response.status_code == 200
+        assert response.text == ""
+
+    run = chat(client, "Investigate alarms for BFP-101 over the last 30 days")
+
+    assert run.status == "completed"
+    assert client.get("/health").json()["status"] == "ok"
+
+
 def test_discovery_view_lists_three_servers_with_tool_schemas(client: TestClient) -> None:
     listed = client.get("/api/mcp/servers").json()["servers"]
     refreshed = client.post("/api/mcp/refresh").json()["servers"]

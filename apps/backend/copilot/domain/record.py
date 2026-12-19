@@ -28,8 +28,13 @@ class TurnMemory(BaseModel):
     intent: str
     asset: AssetMemory | None = None
     time_range: PlanTimeRange | None = None
-    site: str | None = None
-    unit: str | None = None
+
+
+class RunFailure(BaseModel):
+    """Why a run ended as failed."""
+
+    code: str
+    message: str
 
 
 class RunRecord(BaseModel):
@@ -50,6 +55,9 @@ class RunRecord(BaseModel):
     answer: Answer | None = None
     clarification: dict[str, Any] | None = None
     memory: TurnMemory | None = None
+    error: RunFailure | None = Field(
+        default=None, description="Set when the orchestration itself failed."
+    )
 
 
 class ConversationContext(BaseModel):

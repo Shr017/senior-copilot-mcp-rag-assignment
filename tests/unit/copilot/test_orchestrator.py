@@ -1,9 +1,11 @@
 """Tests for the orchestrator: a whole turn, from request to stored run."""
 
+import sqlite3
 from typing import Any
 
 import pytest
 
+from copilot.domain.answer import Answer
 from copilot.domain.events import RunEvent
 from copilot.domain.plan import Plan, PlanStep
 from copilot.evidence.reconciler import EvidenceReconciler
@@ -13,6 +15,7 @@ from copilot.planning.base import Clarification, PlanningContext, PlanningOutcom
 from copilot.planning.validator import PlanValidator
 from copilot.registry.registry import ToolRegistry
 from copilot.store.sqlite_store import CopilotStore
+from copilot.synthesis.base import SynthesisRequest, Synthesizer
 from copilot.synthesis.template import TemplateSynthesizer
 from support.toy import PLANT, RECORDS, Script, ScriptedRetriever
 
@@ -86,6 +89,7 @@ class Harness:
         executor: PlanExecutor,
         store: CopilotStore,
         planner: QueuedPlanner,
+        synthesizer: Synthesizer | None = None,
     ) -> None:
         self.events: list[RunEvent] = []
         self.planner = planner
@@ -95,7 +99,7 @@ class Harness:
             planner=planner,
             executor=executor,
             reconciler=EvidenceReconciler(),
-            synthesizer=TemplateSynthesizer(),
+            synthesizer=synthesizer or TemplateSynthesizer(),
             store=store,
             mode="offline",
             discovery_max_age_seconds=3600,
@@ -121,8 +125,11 @@ def make_harness(
     store: CopilotStore,
     toy_validator: PlanValidator,
 ) -> Any:
-    def build(*outcomes: PlanningOutcome | Exception) -> Harness:
-        return Harness(toy_registry, executor, store, QueuedPlanner(toy_validator, *outcomes))
+    def build(
+        *outcomes: PlanningOutcome | Exception, synthesizer: Synthesizer | None = None
+    ) -> Harness:
+        planner = QueuedPlanner(toy_validator, *outcomes)
+        return Harness(toy_registry, executor, store, planner, synthesizer)
 
     return build
 
@@ -278,7 +285,52 @@ async def test_unexpected_failure_ends_the_run_cleanly(make_harness: Any) -> Non
     assert "RuntimeError" in error["message"]
     assert "secret detail" not in error["message"]
     assert record.status == "failed"
+    assert record.error is not None
+    assert record.error.code == "INTERNAL"
+    assert record.trace_id in record.error.message
     assert await harness.store.get_run(record.run_id) == record
+
+
+class BrokenSynthesizer:
+    """A synthesizer that fails after the tools have run."""
+
+    async def synthesize(self, request: SynthesisRequest) -> Answer:
+        raise KeyError("alarm_name")
+
+
+@pytest.mark.anyio
+async def test_a_run_that_fails_late_keeps_its_plan_steps_and_evidence(make_harness: Any) -> None:
+    harness = make_harness(investigation(), synthesizer=BrokenSynthesizer())
+
+    record = await harness.turn("Investigate the pump")
+
+    assert harness.types()[-3:] == ["evidence_ready", "run_failed", "run_completed"]
+    assert harness.data("run_completed")["status"] == "failed"
+    assert record.status == "failed"
+    assert record.plan is not None
+    assert [step.status for step in record.steps] == ["completed"] * 4
+    assert [item.id for item in record.evidence.tools] == ["T1", "T2", "T3"]
+    assert record.answer is None
+    stored = await harness.store.get_run(record.run_id)
+    assert stored == record
+
+
+@pytest.mark.anyio
+async def test_a_run_that_cannot_be_stored_is_still_answered(
+    make_harness: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    harness = make_harness(investigation())
+
+    async def refuse(_record: Any) -> None:
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(harness.store, "save_run", refuse)
+
+    record = await harness.turn("Investigate the pump")
+
+    assert record.status == "completed"
+    assert record.answer is not None
+    assert harness.types()[-2:] == ["answer_completed", "run_completed"]
 
 
 @pytest.mark.anyio

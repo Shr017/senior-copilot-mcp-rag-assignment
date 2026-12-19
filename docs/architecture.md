@@ -223,8 +223,10 @@ text such as `Bearer ...`. Prompt and document text are never logged.
 Run events, in order of appearance: `run_started`, `plan_created` or
 `clarification_requested`, then per step `step_started`, `step_retrying`,
 `step_completed`, `step_failed`, `step_skipped` or `approval_required`, then
-`evidence_ready`, `answer_completed` and `run_completed`. `run_failed` replaces
-the last three if the orchestration itself fails. Every non-2xx response has
+`evidence_ready`, `answer_completed` and `run_completed`. If the orchestration
+itself fails, `run_failed` is published with the reason, followed by
+`run_completed` with status `failed`; the stored run keeps the plan, steps and
+evidence gathered until then. Every non-2xx response has
 the shape `{"error": {"code", "message", "details"}}`.
 
 ## 8. Related documents
