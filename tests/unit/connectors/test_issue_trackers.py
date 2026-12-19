@@ -98,6 +98,7 @@ def github_item(number: int, **overrides: Any) -> dict[str, Any]:
         "state": "open",
         "labels": [{"name": "alarm-management"}],
         "html_url": f"https://github.com/acme/plant/issues/{number}",
+        "repository_url": "https://api.github.test/repos/acme/plant",
         "created_at": "2026-06-30T08:00:00Z",
     }
     return {**item, **overrides}
@@ -145,6 +146,40 @@ async def test_github_search_scopes_the_query_to_the_repository() -> None:
     assert issues[0].body == ""
     assert issues[0].labels == ["alarm-management"]
     assert issues[0].tracker == "github"
+
+
+@pytest.mark.anyio
+async def test_github_search_text_cannot_add_qualifiers_or_leave_the_repository() -> None:
+    foreign = github_item(
+        9,
+        title="Root password rotation",
+        repository_url="https://api.github.test/repos/acme/private-infra",
+    )
+    unattributed = github_item(10)
+    del unattributed["repository_url"]
+    recorder = Recorder(
+        httpx.Response(200, json={"items": [github_item(7), foreign, unattributed]})
+    )
+
+    issues = await github(recorder).search_issues(
+        "password repo:acme/private-infra -label:bug is:pr BFP-101", "open", 5
+    )
+
+    assert recorder.requests[0].url.params["q"] == (
+        "password repo acme/private-infra label bug is pr BFP-101 repo:acme/plant is:issue "
+        "state:open"
+    )
+    assert [issue.number for issue in issues] == [7]
+
+
+@pytest.mark.anyio
+async def test_github_secondary_rate_limit_is_a_rate_limit_not_an_authentication_failure() -> None:
+    recorder = Recorder(
+        httpx.Response(403, headers={"retry-after": "30"}, json={"message": "secondary rate limit"})
+    )
+
+    with pytest.raises(IssueTrackerRateLimitError):
+        await github(recorder, max_attempts=1).search_issues("BFP-101", "open", 5)
 
 
 @pytest.mark.anyio

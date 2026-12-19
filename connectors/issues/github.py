@@ -31,6 +31,8 @@ DEFAULT_API_URL = "https://api.github.com"
 DEFAULT_TIMEOUT_SECONDS = 15.0
 _API_VERSION = "2022-11-28"
 _REPOSITORY_PATTERN = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+# A colon makes "name:value" a qualifier, and a leading minus negates a term.
+_QUALIFIER_SYNTAX = re.compile(r":|(?<!\S)-+")
 _FIRST_ERROR_STATUS = 400
 _FIRST_SERVER_ERROR_STATUS = 500
 _RATE_LIMIT_STATUS = 429
@@ -92,8 +94,13 @@ class GitHubIssueTracker:
         return TRACKER_NAME
 
     async def search_issues(self, query: str, state: IssueStateFilter, limit: int) -> list[Issue]:
-        """Search the repository's issues by text."""
-        qualifiers = [query, f"repo:{self._repository}", "is:issue"]
+        """Search the repository's issues by text.
+
+        The caller's text is searched for as words. Search qualifiers in it,
+        such as ``repo:other/repository``, are taken apart so that it cannot
+        widen the search, and a result from any other repository is dropped.
+        """
+        qualifiers = [_as_plain_words(query), f"repo:{self._repository}", "is:issue"]
         if state != "all":
             qualifiers.append(f"state:{state}")
         params = {"q": " ".join(qualifiers), "per_page": str(limit), "sort": "created"}
@@ -112,7 +119,9 @@ class GitHubIssueTracker:
             error.attempts = retryer.attempts
             raise
         items = body.get("items")
-        return [self._to_issue(item) for item in items] if isinstance(items, list) else []
+        if not isinstance(items, list):
+            return []
+        return [self._to_issue(item) for item in items if self._is_from_repository(item)]
 
     async def create_issue(self, title: str, body: str, labels: Sequence[str]) -> Issue:
         """File a new issue. Sent once; never retried."""
@@ -163,6 +172,12 @@ class GitHubIssueTracker:
             )
         return body
 
+    def _is_from_repository(self, item: Any) -> bool:
+        """Return True when a search result belongs to the configured repository."""
+        url = item.get("repository_url") if isinstance(item, dict) else None
+        expected = f"/repos/{self._repository}".lower()
+        return isinstance(url, str) and url.lower().endswith(expected)
+
     def _to_issue(self, item: dict[str, Any]) -> Issue:
         labels = item.get("labels") or []
         return Issue(
@@ -177,11 +192,23 @@ class GitHubIssueTracker:
         )
 
 
+def _as_plain_words(query: str) -> str:
+    """Return ``query`` without anything GitHub would read as a search qualifier."""
+    return " ".join(_QUALIFIER_SYNTAX.sub(" ", query).split())
+
+
 def _error_for(response: httpx.Response) -> IssueTrackerError:
     """Translate a GitHub error response into the matching exception."""
     status = response.status_code
+    # GitHub answers 403 both for a missing permission and for its rate
+    # limits. A rate-limited answer says so in its headers: the primary limit
+    # with a remaining count of zero, a secondary limit with ``retry-after``.
     rate_limited = status == _RATE_LIMIT_STATUS or (
-        status == _FORBIDDEN and response.headers.get("x-ratelimit-remaining") == "0"
+        status == _FORBIDDEN
+        and (
+            response.headers.get("x-ratelimit-remaining") == "0"
+            or "retry-after" in response.headers
+        )
     )
     if rate_limited:
         return IssueTrackerRateLimitError("GitHub is rate limiting requests.", status_code=status)
