@@ -1,0 +1,178 @@
+# Multi-MCP Enterprise Operations Copilot: the whole system on one host.
+#
+#   docker compose up --build
+#   GUI                http://localhost:3000
+#   Backend API        http://localhost:8080
+#   Alarm API          http://localhost:8000  (simulator)
+#
+# Every value below has a default that works for a local demonstration, so the
+# command runs from a clean checkout. Copy .env.example to .env to change
+# them; anything used outside a demonstration must override the tokens and the
+# signing key.
+
+x-python-service: &python-service
+  image: ops-copilot-python:local
+  build:
+    context: .
+    target: python-services
+  restart: unless-stopped
+
+x-healthcheck-timing: &healthcheck-timing
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 20s
+
+services:
+  alarm-api:
+    <<: *python-service
+    command: ["python", "-m", "alarm_simulator"]
+    environment:
+      SIMULATOR_HOST: 0.0.0.0
+      SIMULATOR_PORT: "8000"
+      SIMULATOR_API_TOKEN: ${ALARM_API_TOKEN:-demo-token}
+      SIMULATOR_REFERENCE_TIME: ${REFERENCE_TIME:-2026-07-01T00:00:00Z}
+      SIMULATOR_ENABLE_FAULTS: ${SIMULATOR_ENABLE_FAULTS:-true}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    ports:
+      - "8000:8000"
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+
+  alarm-mcp:
+    <<: *python-service
+    command: ["python", "-m", "alarm_mcp"]
+    environment:
+      ALARM_MCP_HOST: 0.0.0.0
+      ALARM_MCP_PORT: "9000"
+      ALARM_MCP_AUTH_TOKEN: ${ALARM_MCP_AUTH_TOKEN:-demo-alarm-mcp-token}
+      ALARM_MCP_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      ALARM_API_BASE_URL: http://alarm-api:8000
+      ALARM_API_TOKEN: ${ALARM_API_TOKEN:-demo-token}
+      ALARM_API_TIMEOUT_SECONDS: ${ALARM_API_TIMEOUT_SECONDS:-10}
+      ALARM_API_MAX_ATTEMPTS: ${ALARM_API_MAX_ATTEMPTS:-3}
+    depends_on:
+      alarm-api:
+        condition: service_healthy
+    ports:
+      - "9000:9000"
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000/health', timeout=3)"]
+
+  maintenance-mcp:
+    <<: *python-service
+    command: ["python", "-m", "maintenance_mcp"]
+    environment:
+      MAINTENANCE_MCP_HOST: 0.0.0.0
+      MAINTENANCE_MCP_PORT: "9001"
+      MAINTENANCE_MCP_AUTH_TOKEN: ${MAINTENANCE_MCP_AUTH_TOKEN:-demo-maintenance-mcp-token}
+      MAINTENANCE_MCP_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      MAINTENANCE_DB_PATH: /app/data/maintenance.sqlite3
+      MAINTENANCE_REFERENCE_TIME: ${REFERENCE_TIME:-2026-07-01T00:00:00Z}
+      APPROVAL_SIGNING_KEY: ${APPROVAL_SIGNING_KEY:-demo-approval-signing-key-change-me}
+    volumes:
+      - maintenance-data:/app/data
+    ports:
+      - "9001:9001"
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9001/health', timeout=3)"]
+
+  issues-mcp:
+    <<: *python-service
+    command: ["python", "-m", "issues_mcp"]
+    environment:
+      ISSUES_MCP_HOST: 0.0.0.0
+      ISSUES_MCP_PORT: "9002"
+      ISSUES_MCP_AUTH_TOKEN: ${ISSUES_MCP_AUTH_TOKEN:-demo-issues-mcp-token}
+      ISSUES_MCP_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      ISSUES_LOCAL_STORE_PATH: /app/data/issues.json
+      # Leave both empty to keep issues in the local store.
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_REPOSITORY: ${GITHUB_REPOSITORY:-}
+      APPROVAL_SIGNING_KEY: ${APPROVAL_SIGNING_KEY:-demo-approval-signing-key-change-me}
+    volumes:
+      - issues-data:/app/data
+    ports:
+      - "9002:9002"
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9002/health', timeout=3)"]
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.4
+    restart: unless-stopped
+    volumes:
+      - qdrant-data:/qdrant/storage
+    ports:
+      - "6333:6333"
+    healthcheck:
+      <<: *healthcheck-timing
+      # The image ships neither curl nor wget; bash can open the port itself.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/6333"]
+
+  backend:
+    <<: *python-service
+    command: ["python", "-m", "copilot"]
+    environment:
+      COPILOT_HOST: 0.0.0.0
+      COPILOT_PORT: "8080"
+      COPILOT_DB_PATH: /app/data/copilot.sqlite3
+      COPILOT_CORS_ORIGINS: ${COPILOT_CORS_ORIGINS:-http://localhost:3000,http://localhost:5173}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      ALARM_MCP_URL: http://alarm-mcp:9000/mcp
+      ALARM_MCP_AUTH_TOKEN: ${ALARM_MCP_AUTH_TOKEN:-demo-alarm-mcp-token}
+      MAINTENANCE_MCP_URL: http://maintenance-mcp:9001/mcp
+      MAINTENANCE_MCP_AUTH_TOKEN: ${MAINTENANCE_MCP_AUTH_TOKEN:-demo-maintenance-mcp-token}
+      ISSUES_MCP_URL: http://issues-mcp:9002/mcp
+      ISSUES_MCP_AUTH_TOKEN: ${ISSUES_MCP_AUTH_TOKEN:-demo-issues-mcp-token}
+      APPROVAL_SIGNING_KEY: ${APPROVAL_SIGNING_KEY:-demo-approval-signing-key-change-me}
+      VECTOR_STORE_URL: http://qdrant:6333
+      DOCUMENT_PATH: /app/rag/documents
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-fastembed}
+      LLM_PROVIDER: ${LLM_PROVIDER:-offline}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT:-}
+      AZURE_OPENAI_API_VERSION: ${AZURE_OPENAI_API_VERSION:-2024-10-21}
+    volumes:
+      - backend-data:/app/data
+    depends_on:
+      alarm-mcp:
+        condition: service_healthy
+      maintenance-mcp:
+        condition: service_healthy
+      issues-mcp:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    healthcheck:
+      <<: *healthcheck-timing
+      start_period: 60s
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+
+  frontend:
+    image: ops-copilot-frontend:local
+    build:
+      context: .
+      target: frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "3000:80"
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+
+volumes:
+  maintenance-data:
+  issues-data:
+  backend-data:
+  qdrant-data:
