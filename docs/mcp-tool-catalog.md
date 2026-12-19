@@ -4148,7 +4148,7 @@ Read-only access to the plant Alarm Management system: assets, alarm records, su
 
 **Purpose.** Register a KPI calculation (alarm_flood_index, critical_alarm_density, operator_response_efficiency or nuisance_alarm_score) for a site, unit or set of assets over a period. Returns calculation_id, which must be passed to execute_kpi_calculation to obtain the value.
 
-- **Kind:** read-only
+- **Kind:** stores a request record in the source system and changes no plant data; needs no approval; not idempotent, so the copilot does not retry it
 - **Source operation:** POST /calculation-code/generate
 - **Errors:** see [Error behaviour](#error-behaviour)
 
@@ -4346,7 +4346,7 @@ Read-only access to the plant Alarm Management system: assets, alarm records, su
 
 ```json
 {
-  "calculation_id": "calc-37ce8bd20809",
+  "calculation_id": "calc-4f28c9a4a847",
   "calculation_type": "operator_response_efficiency",
   "language": "python",
   "code": "ACK_TARGET_SECONDS = {\"critical\": 120, \"high\": 300, \"medium\": 600, \"low\": 1800}\n\n\ndef operator_response_efficiency(alarms, as_of):\n    \"\"\"Percentage of alarms acknowledged within the target for their severity.\"\"\"\n    eva... [458 more character(s) omitted]",
@@ -4359,7 +4359,7 @@ Read-only access to the plant Alarm Management system: assets, alarm records, su
     "start_time": "2026-04-02T00:00:00Z",
     "end_time": "2026-07-01T00:00:00Z"
   },
-  "created_at": "2026-12-19T02:55:38Z"
+  "created_at": "2026-12-19T05:03:00Z"
 }
 ```
 
@@ -4629,7 +4629,7 @@ Read-only access to the plant Alarm Management system: assets, alarm records, su
 {
   "name": "execute_kpi_calculation",
   "arguments": {
-    "calculation_id": "calc-37ce8bd20809"
+    "calculation_id": "calc-4f28c9a4a847"
   }
 }
 ```
@@ -4638,7 +4638,7 @@ Read-only access to the plant Alarm Management system: assets, alarm records, su
 
 ```json
 {
-  "calculation_id": "calc-37ce8bd20809",
+  "calculation_id": "calc-4f28c9a4a847",
   "calculation_type": "operator_response_efficiency",
   "status": "completed",
   "result": {
@@ -4936,10 +4936,15 @@ Access to the plant maintenance management system. Assets are identified by thei
       "type": "object"
     },
     "MaintenanceSummary": {
-      "description": "Figures that characterise the returned history.",
+      "description": "Figures over every work order of the asset in the period.\n\nThey do not depend on ``limit``: the list of work orders may be shorter\nthan the history these figures describe.",
       "properties": {
         "total_work_orders": {
           "title": "Total Work Orders",
+          "type": "integer"
+        },
+        "returned_work_orders": {
+          "description": "Work orders listed in this result.",
+          "title": "Returned Work Orders",
           "type": "integer"
         },
         "open_work_orders": {
@@ -4977,6 +4982,7 @@ Access to the plant maintenance management system. Assets are identified by thei
       },
       "required": [
         "total_work_orders",
+        "returned_work_orders",
         "open_work_orders",
         "completed_work_orders",
         "corrective_work_orders",
@@ -5353,10 +5359,11 @@ Access to the plant maintenance management system. Assets are identified by thei
   ],
   "summary": {
     "total_work_orders": 5,
+    "returned_work_orders": 3,
     "open_work_orders": 1,
-    "completed_work_orders": 2,
+    "completed_work_orders": 4,
     "corrective_work_orders": 2,
-    "total_downtime_hours": 9.0,
+    "total_downtime_hours": 14.5,
     "last_completed_at": "2026-06-05T00:00:00Z",
     "overdue_preventive_tasks": 1
   }
@@ -7543,7 +7550,7 @@ Draft, search and file issues. Drafting and searching are always allowed. Filing
     "severity:high"
   ],
   "url": "local://issues/1",
-  "created_at": "2026-12-19T02:55:38.310291Z",
+  "created_at": "2026-12-19T05:03:00.862573Z",
   "tracker": "local"
 }
 ```

@@ -224,6 +224,19 @@ def build_servers(simulator: Any, issue_store: Path) -> list[McpToolServer]:
     ]
 
 
+def _kind(tool: Any, *, requires_approval: bool) -> str:
+    """Describe in one phrase what a tool is allowed to do."""
+    if requires_approval:
+        return "write, requires a signed human approval"
+    annotations = tool.annotations
+    if annotations is not None and annotations.read_only_hint:
+        return "read-only"
+    return (
+        "stores a request record in the source system and changes no plant data; needs no "
+        "approval; not idempotent, so the copilot does not retry it"
+    )
+
+
 def fenced_json(value: Any) -> str:
     """Render a value as a fenced JSON block."""
     return "```json\n" + json.dumps(value, indent=2) + "\n```"
@@ -270,7 +283,7 @@ async def document_server(server: McpToolServer, seen: dict[str, Any]) -> list[s
                 if requires_approval
                 else arguments
             )
-            kind = "write, requires a signed human approval" if requires_approval else "read-only"
+            kind = _kind(tool, requires_approval=requires_approval)
             lines += [
                 f"### `{tool.name}`",
                 "",

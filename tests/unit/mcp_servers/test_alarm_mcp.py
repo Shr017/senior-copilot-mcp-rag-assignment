@@ -110,7 +110,9 @@ def error_of(result: Any) -> dict[str, Any]:
 
 
 @pytest.mark.anyio
-async def test_server_registers_fifteen_read_only_tools_with_schemas(client: Client) -> None:
+async def test_server_registers_fifteen_tools_with_schemas_and_no_write_to_plant_data(
+    client: Client,
+) -> None:
     tools = (await client.list_tools()).tools
 
     assert [tool.name for tool in tools] == EXPECTED_TOOLS
@@ -120,8 +122,12 @@ async def test_server_registers_fifteen_read_only_tools_with_schemas(client: Cli
         assert tool.input_schema["type"] == "object"
         assert tool.output_schema is not None
         assert tool.annotations is not None
-        assert tool.annotations.read_only_hint is True
+        assert tool.annotations.destructive_hint is False
         assert tool.meta == {"requires_approval": False}
+    not_read_only = [tool.name for tool in tools if not tool.annotations.read_only_hint]  # type: ignore[union-attr]
+    not_idempotent = [tool.name for tool in tools if not tool.annotations.idempotent_hint]  # type: ignore[union-attr]
+    assert not_read_only == ["generate_kpi_calculation"]
+    assert not_idempotent == ["generate_kpi_calculation"]
 
 
 @pytest.mark.anyio

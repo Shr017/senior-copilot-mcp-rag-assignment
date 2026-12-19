@@ -151,7 +151,7 @@ headers and error shape. The MCP server depends on it; the copilot does not.
 | Trace propagation | `trace_id`, `x-client-id`, `x-metadata-tag` from the MCP request metadata; the echoed `trace_id` is returned with the result |
 | Typed contracts | A pydantic request model and response model per operation. Requests forbid unknown fields; responses ignore them, so the API can add fields |
 | Timeout | `ALARM_API_TIMEOUT_SECONDS` per request (default 10) |
-| Retry | Timeouts, connection failures, 429, 502, 503, 504: exponential backoff with jitter, `ALARM_API_MAX_ATTEMPTS` tries (default 3). All operations are read-only, so a retry is safe |
+| Retry | Timeouts, connection failures, 429, 502, 503, 504: exponential backoff with jitter, `ALARM_API_MAX_ATTEMPTS` tries (default 3). No operation changes plant data, so a retry is safe; a repeated calculation request leaves at most an unused calculation |
 | Pagination | `get_all_alarms` follows `has_next` up to a caller-supplied cap and reports whether the result was truncated |
 | Path safety | Identifiers are percent-encoded as one path segment, so an identifier cannot address another resource |
 | Contract violations | A body that is not JSON, or does not match the response model, raises `AlarmApiProtocolError` |

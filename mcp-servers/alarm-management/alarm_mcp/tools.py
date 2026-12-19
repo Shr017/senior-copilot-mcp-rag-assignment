@@ -354,6 +354,11 @@ class AlarmTools:
                 input_model=GenerateCalculationRequest,
                 output_model=GeneratedCalculation,
                 handler=self.generate_kpi_calculation,
+                # Registering a calculation stores a record in the source
+                # system. It changes no plant data, so it needs no approval,
+                # but it is neither read-only nor idempotent, and a client
+                # that retries only read-only tools will not repeat it.
+                read_only=False,
                 idempotent=False,
             ),
             ToolSpec(
