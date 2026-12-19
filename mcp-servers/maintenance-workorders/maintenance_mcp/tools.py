@@ -60,32 +60,30 @@ class MaintenanceTools:
 
         def read() -> MaintenanceHistoryOutput:
             asset = self._repository.get_asset(arguments.asset_tag)
-            work_orders, total = self._repository.search_work_orders(
+            work_orders, _total = self._repository.search_work_orders(
                 asset_tag=arguments.asset_tag,
                 created_from=arguments.since,
                 created_until=arguments.until,
                 limit=arguments.limit,
             )
+            totals = self._repository.summarise_work_orders(
+                arguments.asset_tag,
+                created_from=arguments.since,
+                created_until=arguments.until,
+            )
             tasks = self._repository.get_preventive_tasks(arguments.asset_tag)
-            completed = [order for order in work_orders if order.status == "completed"]
-            finished_times = [order.completed_at for order in completed if order.completed_at]
             return MaintenanceHistoryOutput(
                 asset=asset,
                 work_orders=work_orders,
                 preventive_tasks=sorted(tasks, key=lambda task: -task.days_overdue),
                 summary=MaintenanceSummary(
-                    total_work_orders=total,
-                    open_work_orders=sum(
-                        order.status in ("open", "in_progress", "on_hold") for order in work_orders
-                    ),
-                    completed_work_orders=len(completed),
-                    corrective_work_orders=sum(
-                        order.work_type == "corrective" for order in work_orders
-                    ),
-                    total_downtime_hours=round(
-                        sum(order.downtime_hours or 0.0 for order in work_orders), 2
-                    ),
-                    last_completed_at=max(finished_times, default=None),
+                    total_work_orders=totals.total,
+                    returned_work_orders=len(work_orders),
+                    open_work_orders=totals.open,
+                    completed_work_orders=totals.completed,
+                    corrective_work_orders=totals.corrective,
+                    total_downtime_hours=totals.downtime_hours,
+                    last_completed_at=totals.last_completed_at,
                     overdue_preventive_tasks=sum(task.state == "overdue" for task in tasks),
                 ),
             )

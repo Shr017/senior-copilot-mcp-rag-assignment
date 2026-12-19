@@ -13,6 +13,17 @@ type TaskState = Literal["overdue", "due_soon", "on_schedule"]
 OPEN_STATUSES: tuple[WorkStatus, ...] = ("open", "in_progress", "on_hold")
 
 
+class WorkOrderTotals(BaseModel):
+    """Figures over every work order of an asset in a period, not only one page of them."""
+
+    total: int
+    open: int
+    completed: int
+    corrective: int
+    downtime_hours: float
+    last_completed_at: datetime | None
+
+
 class MaintainedAsset(BaseModel):
     """An asset as registered in the maintenance system."""
 

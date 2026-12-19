@@ -30,6 +30,7 @@ from connectors.maintenance_db.models import (
     PreventiveTask,
     TaskState,
     WorkOrder,
+    WorkOrderTotals,
     WorkPriority,
     WorkStatus,
     WorkType,
@@ -186,6 +187,46 @@ class MaintenanceRepository:
         )
         return [_to_work_order(row) for row in rows], int(total)
 
+    def summarise_work_orders(
+        self,
+        asset_tag: str,
+        *,
+        created_from: datetime | None = None,
+        created_until: datetime | None = None,
+    ) -> WorkOrderTotals:
+        """Return figures over every work order of an asset created in the period."""
+        conditions = ["asset_tag = ?"]
+        parameters: list[Any] = [asset_tag]
+        if created_from is not None:
+            conditions.append("created_at >= ?")
+            parameters.append(to_iso(created_from))
+        if created_until is not None:
+            conditions.append("created_at < ?")
+            parameters.append(to_iso(created_until))
+        open_marks = ", ".join("?" for _ in OPEN_STATUSES)
+        row = self._query(
+            f"""
+            SELECT COUNT(*) AS total,
+                   COALESCE(SUM(status IN ({open_marks})), 0) AS open,
+                   COALESCE(SUM(status = 'completed'), 0) AS completed,
+                   COALESCE(SUM(work_type = 'corrective'), 0) AS corrective,
+                   COALESCE(SUM(downtime_hours), 0.0) AS downtime_hours,
+                   MAX(CASE WHEN status = 'completed' THEN completed_at END) AS last_completed_at
+            FROM work_orders
+            WHERE {" AND ".join(conditions)}
+            """,  # noqa: S608 - only fixed column names and placeholders are interpolated
+            [*OPEN_STATUSES, *parameters],
+        )[0]
+        last_completed = row["last_completed_at"]
+        return WorkOrderTotals(
+            total=int(row["total"]),
+            open=int(row["open"]),
+            completed=int(row["completed"]),
+            corrective=int(row["corrective"]),
+            downtime_hours=round(float(row["downtime_hours"]), 2),
+            last_completed_at=parse_iso(last_completed) if last_completed else None,
+        )
+
     def create_work_order(self, new: NewWorkOrder) -> WorkOrder:
         """Store a new work order with status ``open`` and return it.
 
@@ -199,32 +240,37 @@ class MaintenanceRepository:
         self.get_asset(new.asset_tag)
         year = self._reference_time.year
         prefix = f"WO-{year}-"
-        with self._lock, self._connection:
-            row = self._connection.execute(
-                "SELECT MAX(CAST(SUBSTR(work_order_id, ?) AS INTEGER)) AS highest "
-                "FROM work_orders WHERE work_order_id LIKE ?",
-                (len(prefix) + 1, f"{prefix}%"),
-            ).fetchone()
-            identifier = work_order_id(year, int(row["highest"] or 0) + 1)
-            self._connection.execute(
-                """
-                INSERT INTO work_orders (
-                    work_order_id, asset_tag, title, description, work_type, priority, status,
-                    requested_by, created_at, source_alarm_id
-                ) VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)
-                """,
-                (
-                    identifier,
-                    new.asset_tag,
-                    new.title,
-                    new.description,
-                    new.work_type,
-                    new.priority,
-                    new.requested_by,
-                    to_iso(self._reference_time),
-                    new.source_alarm_id,
-                ),
-            )
+        try:
+            with self._lock, self._connection:
+                row = self._connection.execute(
+                    "SELECT MAX(CAST(SUBSTR(work_order_id, ?) AS INTEGER)) AS highest "
+                    "FROM work_orders WHERE work_order_id LIKE ?",
+                    (len(prefix) + 1, f"{prefix}%"),
+                ).fetchone()
+                identifier = work_order_id(year, int(row["highest"] or 0) + 1)
+                self._connection.execute(
+                    """
+                    INSERT INTO work_orders (
+                        work_order_id, asset_tag, title, description, work_type, priority, status,
+                        requested_by, created_at, source_alarm_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)
+                    """,
+                    (
+                        identifier,
+                        new.asset_tag,
+                        new.title,
+                        new.description,
+                        new.work_type,
+                        new.priority,
+                        new.requested_by,
+                        to_iso(self._reference_time),
+                        new.source_alarm_id,
+                    ),
+                )
+        except sqlite3.Error as error:
+            raise MaintenanceDbUnavailableError(
+                "The maintenance database could not store the work order."
+            ) from error
         return self.get_work_order(identifier)
 
     def find_open_work_orders(self, asset_tag: str) -> list[WorkOrder]:

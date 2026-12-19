@@ -76,6 +76,7 @@ async def test_history_combines_work_orders_tasks_and_summary(client: Client) ->
     assert history["preventive_tasks"][0]["days_overdue"] == 81
     assert history["summary"] == {
         "total_work_orders": 5,
+        "returned_work_orders": 5,
         "open_work_orders": 1,
         "completed_work_orders": 4,
         "corrective_work_orders": 2,
@@ -83,6 +84,18 @@ async def test_history_combines_work_orders_tasks_and_summary(client: Client) ->
         "last_completed_at": "2026-06-05T00:00:00Z",
         "overdue_preventive_tasks": 1,
     }
+
+
+@pytest.mark.anyio
+async def test_summary_covers_the_whole_history_whatever_the_limit(client: Client) -> None:
+    full = await client.call_tool("get_maintenance_history", {"asset_tag": "BFP-101"})
+    first = await client.call_tool("get_maintenance_history", {"asset_tag": "BFP-101", "limit": 1})
+
+    limited = first.structured_content
+    assert [order["work_order_id"] for order in limited["work_orders"]] == ["WO-2026-0317"]
+    assert limited["summary"] == {**full.structured_content["summary"], "returned_work_orders": 1}
+    assert limited["summary"]["completed_work_orders"] == 4
+    assert limited["summary"]["total_downtime_hours"] == 14.5
 
 
 @pytest.mark.anyio

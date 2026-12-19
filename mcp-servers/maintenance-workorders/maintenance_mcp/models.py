@@ -43,9 +43,14 @@ class MaintenanceHistoryInput(RequestModel):
 
 
 class MaintenanceSummary(BaseModel):
-    """Figures that characterise the returned history."""
+    """Figures over every work order of the asset in the period.
+
+    They do not depend on ``limit``: the list of work orders may be shorter
+    than the history these figures describe.
+    """
 
     total_work_orders: int
+    returned_work_orders: int = Field(description="Work orders listed in this result.")
     open_work_orders: int
     completed_work_orders: int
     corrective_work_orders: int

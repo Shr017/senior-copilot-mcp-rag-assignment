@@ -1,5 +1,6 @@
 """Tests for the maintenance database repository."""
 
+import sqlite3
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -221,3 +222,51 @@ def test_query_after_close_is_reported(repository: MaintenanceRepository) -> Non
 
     with pytest.raises(MaintenanceDbUnavailableError):
         repository.get_asset("BFP-101")
+
+
+def test_totals_cover_every_work_order_of_the_asset(repository: MaintenanceRepository) -> None:
+    totals = repository.summarise_work_orders("BFP-101")
+
+    assert totals.model_dump() == {
+        "total": 5,
+        "open": 1,
+        "completed": 4,
+        "corrective": 2,
+        "downtime_hours": 14.5,
+        "last_completed_at": datetime(2026, 6, 5, tzinfo=UTC),
+    }
+
+
+def test_totals_respect_the_period_and_are_zero_when_nothing_matches(
+    repository: MaintenanceRepository,
+) -> None:
+    recent = repository.summarise_work_orders(
+        "BFP-101", created_from=datetime(2026, 6, 1, tzinfo=UTC)
+    )
+    none = repository.summarise_work_orders(
+        "BFP-101",
+        created_from=datetime(2030, 1, 1, tzinfo=UTC),
+        created_until=datetime(2030, 2, 1, tzinfo=UTC),
+    )
+
+    assert recent.total == 2
+    assert none.model_dump() == {
+        "total": 0,
+        "open": 0,
+        "completed": 0,
+        "corrective": 0,
+        "downtime_hours": 0.0,
+        "last_completed_at": None,
+    }
+
+
+def test_a_write_the_database_refuses_is_reported(tmp_path: Path) -> None:
+    path = tmp_path / "maintenance.db"
+    repository = MaintenanceRepository(path, REFERENCE)
+    with sqlite3.connect(path) as other:
+        other.execute("DROP TABLE work_orders")
+    other.close()
+
+    with pytest.raises(MaintenanceDbUnavailableError, match="could not store the work order"):
+        repository.create_work_order(new_work_order())
+    repository.close()
