@@ -139,6 +139,20 @@ suggested prompts. Then ask the follow-ups:
 - `Show which MCP server and tool handled each step`
 - `Explain how the document evidence influenced the final recommendation`
 
+### The GUI at a glance
+
+![The acceptance request answered: the cited answer, the execution graph and the evidence panel](docs/screenshots/01-investigation-graph.png)
+
+| | |
+|---|---|
+| ![A write waiting for approval, with its exact arguments](docs/screenshots/09-approval-required.png) | ![A source system failure: one step failed after a retry, the answer names the gap](docs/screenshots/11-source-failure-partial-answer.png) |
+| A write is never sent without a decision. The request shows the exact arguments. | A source failure is retried, then reported; the other steps complete and the answer states the gap. |
+| ![Servers and tools discovered at run time](docs/screenshots/06-mcp-discovery.png) | ![A passage with injected instructions, withheld](docs/screenshots/13-prompt-injection-withheld.png) |
+| Tools are discovered at run time, with their schemas and what each may do. | A passage carrying injected instructions is withheld and cannot be cited. |
+
+All fourteen screens are described in
+[docs/screenshots](docs/screenshots/README.md).
+
 ## 5. MCP servers and tools
 
 Three servers, 23 tools. Each server is independently runnable and testable.
@@ -334,7 +348,8 @@ Adds a step on the third server, `issue-tracker.draft_issue`, whose arguments
 are bound to the alarm summary, the recommendations and the retrieved
 citations. Follow with `Yes, create the issue`: the copilot does not file it
 but shows an approval request with the exact arguments. Approving it in the
-GUI executes the write.
+GUI executes the write. The request is stored with the run, so it is still
+there, and can still be decided, after the page is reloaded.
 
 **KPI with its guideline**
 

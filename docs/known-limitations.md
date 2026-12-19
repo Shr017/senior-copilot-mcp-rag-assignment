@@ -80,7 +80,8 @@
   handful of steps deep, so the cost is small; a scheduler that starts each
   step the moment its inputs exist would remove it.
 - A server that could not be reached is not called again during the same run.
-  Steps that need it fail at once with `SERVER_UNAVAILABLE`, and the server is
+  The call that finds it down fails with `SERVER_UNAVAILABLE`; later steps
+  that need the server fail at once with `TOOL_UNAVAILABLE`. The server is
   probed again before the next run.
 - The run store and the maintenance database are single SQLite files, suitable
   for one backend instance.
